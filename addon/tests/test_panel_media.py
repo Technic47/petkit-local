@@ -146,6 +146,40 @@ def test_session_media_urls_skips_not_ready_media():
     assert urls["playback_url"] is None
 
 
+def test_versions_list_rides_with_the_player():
+    """The quality switch needs more than URLs: the labels show duration and
+    size, which ride from the media row when the device reported them."""
+    media = [
+        {"category": "cloudDouble", "status": "ready", "media_path": "/root/Timelapse/tl.mp4",
+         "stitch_state": "stitched", "created_at": 0, "duration_ms": 12_000, "size_bytes": 800_000},
+        {"category": "fullVideo", "status": "ready", "media_path": "/root/Playback/full.mp4",
+         "stitch_state": "stitched", "created_at": 0, "duration_ms": 151_000, "size_bytes": 18_400_000},
+        {"category": "dynamicVideo", "status": "ready", "media_path": "/root/Clips/c.mp4"},
+    ]
+    urls = _session_media_urls(media, "/root", now=9_999_999.0)
+    # preview first (the quick summary), then the full recording; the clip is
+    # redundant beside both
+    assert [v["kind"] for v in urls["versions"]] == ["timelapse", "full"]
+    full = urls["versions"][1]
+    assert full["url"] == "Playback/full.mp4"
+    assert full["duration_ms"] == 151_000
+    assert full["size_bytes"] == 18_400_000
+
+
+def test_versions_falls_back_to_the_clip_alone():
+    media = [{"category": "dynamicVideo", "status": "ready", "media_path": "/root/Clips/c.mp4"}]
+    urls = _session_media_urls(media, "/root")
+    assert [v["kind"] for v in urls["versions"]] == ["clip"]
+
+
+def test_versions_are_empty_while_a_stitch_is_pending():
+    media = [{"category": "fullVideo", "status": "ready", "media_path": "/root/Playback/a.mp4",
+              "stitch_state": None, "created_at": 1000.0}]
+    urls = _session_media_urls(media, "/root", now=1010.0)
+    assert urls["versions"] == []
+    assert urls["video_pending"] is True
+
+
 async def test_capabilities_get_defaults_all_on():
     with tempfile.TemporaryDirectory() as tmp:
         app, reg, device, *_ = _panel(tmp)
@@ -237,6 +271,31 @@ async def test_media_file_serves_within_root():
             r = await c.get("/api/media/Device/Playback/clip.mp4")
             assert r.status == 200
             assert await r.read() == b"video-bytes"
+        finally:
+            await c.close()
+
+
+async def test_media_file_download_flag_sets_an_attachment_disposition():
+    """The player's Download button rides this flag; the name goes out RFC
+    5987 too because event labels and pet names are not ASCII."""
+    with tempfile.TemporaryDirectory() as tmp:
+        app, reg, device, store, retention, pet_registry, ha_publisher, media_root = _panel(tmp)
+        name = "10-01-37 Toilet visit · Purobot Max Pro 2.mp4"
+        target = Path(media_root) / "Device" / "Playback" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"video-bytes")
+        c = await _client(app)
+        try:
+            url = f"/api/media/Device/Playback/{name}"
+            plain = await c.get(url)
+            assert plain.status == 200
+            assert "Content-Disposition" not in plain.headers
+            r = await c.get(url + "?download=1")
+            assert r.status == 200
+            cd = r.headers["Content-Disposition"]
+            assert cd.startswith("attachment;")
+            assert 'filename="10-01-37 Toilet visit ? Purobot Max Pro 2.mp4"' in cd
+            assert "visit%20%C2%B7" in cd  # the space and the · survive as UTF-8
         finally:
             await c.close()
 

@@ -14,6 +14,7 @@ import os
 import tempfile
 import time
 from typing import Any
+from urllib.parse import quote
 
 from aiohttp import web
 
@@ -43,16 +44,28 @@ def _safe_media_path(request: web.Request, rel_path: str) -> str | None:
     return candidate if os.path.isfile(candidate) else None
 
 
+def _attachment_disposition(name: str) -> str:
+    """`Content-Disposition` for a download: an ASCII fallback plus the RFC
+    5987 UTF-8 form. Media names carry event labels and pet names, which are
+    not ASCII, and a bare `filename="..."` would mojibake them."""
+    fallback = name.encode("ascii", "replace").decode().replace('"', "_")
+    return f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
+
+
 async def api_media_file(request: web.Request) -> web.StreamResponse:
     """Serve one file from the friendly media tree.
 
     The path is relative to the media root — the same form the timeline hands
     out. 404 covers both "missing" and "rejected", so a probe cannot tell the
-    two apart.
+    two apart. `?download=1` (the panel's Download button) answers the same
+    bytes as an attachment; playback itself never sets it.
     """
     p = _safe_media_path(request, request.match_info["path"])
     if not p:
         return web.json_response({"error": "not found"}, status=404)
+    if request.query.get("download") == "1":
+        return web.FileResponse(p, headers={
+            "Content-Disposition": _attachment_disposition(os.path.basename(p))})
     return web.FileResponse(p)
 
 
@@ -138,8 +151,8 @@ def _rel_media(path: str | None, media_root: str) -> str | None:
 
 
 def _pick_chunked_video(rows: list[dict[str, Any]], media_root: str,
-                        now: float) -> tuple[str | None, bool]:
-    """`(url, pending)` for a CHUNKED video role (fullVideo / cloudDouble).
+                        now: float) -> tuple[dict[str, Any] | None, str | None, bool]:
+    """`(row, url, pending)` for a CHUNKED video role (fullVideo / cloudDouble).
 
     A real T5 uploads these as many ~4s chunks that media/stitch.py joins into
     one clip once the episode goes quiet. Until that's done we must NOT hand
@@ -147,29 +160,42 @@ def _pick_chunked_video(rows: list[dict[str, Any]], media_root: str,
     rough edge to avoid. So a chunked video is "ready" only when the stitched
     result exists, or a lone chunk has clearly settled (the stitcher looked
     and left it because there was nothing to join). Otherwise it's `pending`
-    and the UI shows a still / "processing" state instead."""
+    and the UI shows a still / "processing" state instead. The row rides along
+    so the version list can carry its duration and size.
+    """
     ready = [m for m in rows if m.get("status") == "ready" and m.get("media_path")]
     stitched = next((m for m in ready if m.get("stitch_state") == "stitched"), None)
     if stitched:
-        return _rel_media(stitched["media_path"], media_root), False
+        return stitched, _rel_media(stitched["media_path"], media_root), False
     expecting = bool(rows)  # any row (even pending) means a recording is coming
     if len(ready) == 1 and not any(m.get("status") == "pending" for m in rows):
         newest = ready[0].get("created_at") or 0
         if now - newest > _STITCH_QUIET:
-            return _rel_media(ready[0]["media_path"], media_root), False
-    return None, expecting
+            return ready[0], _rel_media(ready[0]["media_path"], media_root), False
+    return None, None, expecting
 
 
-def _pick_single_video(rows: list[dict[str, Any]], media_root: str) -> str | None:
-    """A SINGLE-file clip role (dynamicVideo / highLight = the app's short
-    'Highlight'): the device uploads it as one complete ~4s file, not chunks,
-    so it's ready the moment it's processed — no stitching, never a fragment."""
+def _pick_single_video(rows: list[dict[str, Any]],
+                       media_root: str) -> tuple[dict[str, Any] | None, str | None]:
+    """`(row, url)` for a SINGLE-file clip role (dynamicVideo / highLight =
+    the app's short 'Highlight'): the device uploads it as one complete ~4s
+    file, not chunks, so it's ready the moment it's processed — no stitching,
+    never a fragment."""
     for m in rows:
         if m.get("status") == "ready" and m.get("media_path"):
             r = _rel_media(m["media_path"], media_root)
             if r:
-                return r
-    return None
+                return m, r
+    return None, None
+
+
+def _version(kind: str, row: dict[str, Any], url: str) -> dict[str, Any]:
+    """One rendition for the player's quality switch. `duration_ms` and
+    `size_bytes` ride from the media row when the device reported them; both
+    may be None (older rows, or a file-info upload that never arrived)."""
+    return {"kind": kind, "url": url,
+            "duration_ms": row.get("duration_ms"),
+            "size_bytes": row.get("size_bytes")}
 
 
 def _session_media_urls(sessions_media: list[dict[str, Any]], media_root: str,
@@ -184,16 +210,19 @@ def _session_media_urls(sessions_media: list[dict[str, Any]], media_root: str,
     - `snapshot_url`  — best still to use as a poster/thumbnail fallback.
     - `video_pending` — a playable recording is expected but still assembling,
       so the UI shows a still or a "processing" placeholder, not a fragment.
+    - `versions` — the player's rendition list for the quality switch:
+      `{kind, url, duration_ms, size_bytes}`, preview first.
     """
     now = now if now is not None else time.time()
     by: dict[str | None, list[dict[str, Any]]] = {}
     for m in sessions_media:
         by.setdefault(m.get("category"), []).append(m)
 
-    playback_url, pb_pending = _pick_chunked_video(by.get("fullVideo", []), media_root, now)
-    preview_url, _pv_pending = _pick_chunked_video(by.get("cloudDouble", []), media_root, now)
-    highlight_url = _pick_single_video(by.get("dynamicVideo", []) + by.get("highLight", []), media_root)
-    poster_url = _pick_single_video(by.get("eventImage", []), media_root)
+    pb_row, playback_url, pb_pending = _pick_chunked_video(by.get("fullVideo", []), media_root, now)
+    pv_row, preview_url, _pv_pending = _pick_chunked_video(by.get("cloudDouble", []), media_root, now)
+    hl_row, highlight_url = _pick_single_video(
+        by.get("dynamicVideo", []) + by.get("highLight", []), media_root)
+    _, poster_url = _pick_single_video(by.get("eventImage", []), media_root)
 
     def _ready_rels(cat: str) -> list[str]:
         """Every ready file of one still-image role, as relative URLs."""
@@ -210,6 +239,19 @@ def _session_media_urls(sessions_media: list[dict[str, Any]], media_root: str,
 
     # Prefer the purpose-made poster, then a waste shot, as the thumbnail.
     out["snapshot_url"] = out["poster_url"] or (out["waste"][0] if out["waste"] else None)
+
+    # The player's quality switch: every rendition that exists, preview first
+    # (the quick summary), then the full recording; the clip only when neither
+    # chunked video is ready. The bare keys above stay — tiles and `_has` read
+    # them, and an older panel only knows them.
+    versions = []
+    if pv_row and preview_url:
+        versions.append(_version("timelapse", pv_row, preview_url))
+    if pb_row and playback_url:
+        versions.append(_version("full", pb_row, playback_url))
+    if not versions and hl_row and highlight_url:
+        versions.append(_version("clip", hl_row, highlight_url))
+    out["versions"] = versions
     return out
 
 

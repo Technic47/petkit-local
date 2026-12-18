@@ -1,5 +1,5 @@
-import { BASE, esc } from './core.js';
-import { onAction } from './delegate.js';
+import { BASE, esc, fmtBytes } from './core.js';
+import { onInput, onAction } from './delegate.js';
 
 // Encode each path SEGMENT: encodeURI() leaves '#' (and '?') alone, and the
 // device folder name contains one ("Purobot Max Pro 2 (T5 #10000001)") — the
@@ -28,6 +28,30 @@ function _has(m) {
   );
 }
 
+// The switch labels say what the other rendition costs before it is pressed:
+// the kind (the NAS folder the file lives in), then duration and size when
+// the device reported them.
+const KIND_LABELS = { timelapse: 'Timelapse', full: 'Playback', clip: 'Clip' };
+
+function fmtDur(ms) {
+  const t = Math.round(ms / 1000);
+  const h = Math.floor(t / 3600);
+  const m = Math.floor((t % 3600) / 60);
+  const s = t % 60;
+  const mm = h ? String(m).padStart(2, '0') : String(m);
+  return (h ? h + ':' + mm : String(m)) + ':' + String(s).padStart(2, '0');
+}
+
+function versionLabel(v) {
+  const tail = [
+    v.duration_ms ? fmtDur(v.duration_ms) : '',
+    v.size_bytes ? fmtBytes(v.size_bytes) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (KIND_LABELS[v.kind] || v.kind) + (tail ? ' · ' + tail : '');
+}
+
 // Thumbnails for one media slot-set. Aspect ratio is preserved (object-fit:
 // contain in CSS) — the device's fisheye is square and must not be cropped.
 // The primary tile autoplays a muted looping <video>, GIF-like and with NO
@@ -49,10 +73,16 @@ function mediaThumbs(m) {
   const autoplay = m.highlight_url || m.preview_url; // clip preferred over timelapse
   // The PLAYER offers Timelapse ⇄ Playback (the short clip is already the
   // autoplaying thumbnail, so it'd be redundant there). The clip is only a
-  // last-resort fallback when neither chunked video exists.
+  // last-resort fallback when neither chunked video exists. `versions` (kind
+  // + url + duration + size) drives the labels; the bare keys stay as the
+  // fallback for a payload from an older backend.
   const opts = [];
-  if (m.preview_url) opts.push(['Timelapse', m.preview_url]);
-  if (m.playback_url) opts.push(['Playback', m.playback_url]);
+  if (Array.isArray(m.versions) && m.versions.length) {
+    for (const v of m.versions) opts.push([versionLabel(v), v.url]);
+  } else {
+    if (m.preview_url) opts.push(['Timelapse', m.preview_url]);
+    if (m.playback_url) opts.push(['Playback', m.playback_url]);
+  }
   if (!opts.length && m.highlight_url) opts.push(['Clip', m.highlight_url]);
   const poster = thumbUrl(m.snapshot_url || m.highlight_url || m.playback_url);
   if (autoplay) {
@@ -126,9 +156,9 @@ function observeLazyVideos() {
   document.querySelectorAll('video.lazyvid').forEach(v => _vidObserver.observe(v));
 }
 
-// State for whatever the modal currently shows. The source-switch and gallery
+// State for whatever the modal currently shows. The menu items and gallery
 // buttons carry only an INDEX into this, so no path is ever put in markup.
-let _VID = null; // {opts: [[label, relPath], …], pending: bool}
+let _VID = null; // {opts, pending, idx, el}
 let _GAL = null; // {list: [relPath, …], title, idx}
 
 function closeModal() {
@@ -145,29 +175,163 @@ onAction('modal-backdrop', (el, ev) => {
 // opts: array of [label, relPath] — usually [['Timelapse', …], ['Playback', …]].
 function openVideo(opts, playbackPending) {
   if (!opts || !opts.length) return;
-  _VID = { opts, pending: !!playbackPending };
-  renderVideo(opts[0][1]);
+  _VID = { opts, pending: !!playbackPending, idx: 0 };
+  renderVideo();
   document.getElementById('mediaModal').classList.remove('hidden');
 }
-function renderVideo(rel) {
+// The player owns its controls: the browser's own ⋮ menu cannot be extended
+// from the page (it is UA shadow-DOM), so quality — above Download, the way
+// the native menu lists actions — lives in OUR menu, styled after it. The
+// trade-off is accepted: play/pause/seek/mute/fullscreen are ours too now.
+function renderVideo() {
+  const i = _VID.idx || 0;
+  const rel = _VID.opts[i][1];
   const multi = _VID.opts.length > 1;
+  // Quality first with Download right under it, then the native menu's
+  // other two actions — Speed and PiP — in their native order.
+  const qualities = multi
+    ? `<div class="vp-sec">Quality</div>` +
+      _VID.opts
+        .map(
+          ([label], k) =>
+            `<button class="vp-item${k === i ? ' on' : ''}" data-action="vp-quality" data-k="${k}">${k === i ? '✓ ' : ''}${esc(label)}</button>`,
+        )
+        .join('') +
+      `<div class="vp-sep"></div>`
+    : '';
+  const speeds = [0.5, 1, 1.5, 2]
+    .map(
+      r =>
+        `<button class="vp-speed${r === 1 ? ' on' : ''}" data-action="vp-speed" data-r="${r}">${r}×</button>`,
+    )
+    .join('');
   document.getElementById('modalBody').innerHTML =
-    (multi
-      ? `<div class="row" style="margin-bottom:8px">${_VID.opts
-          .map(
-            ([label], i) =>
-              `<button class="ghost act" data-action="vid-source" data-i="${i}">${esc(label)}</button>`,
-          )
-          .join('')}</div>`
-      : // Playback is chunked and still being assembled — say so rather than
-        // implying the shown clip is the whole recording.
-        _VID.pending
-        ? `<div class="mut" style="margin-bottom:8px;font-size:12px">▶ Full playback still processing…</div>`
-        : '') +
-    `<video controls autoplay style="width:100%;max-height:70vh" src="${esc(mediaUrl(rel))}"></video>`;
+    // Playback is chunked and still being assembled — say so rather than
+    // implying the shown clip is the whole recording.
+    (_VID.pending
+      ? `<div class="mut" style="margin-bottom:8px;font-size:12px">▶ Full playback still processing…</div>`
+      : '') +
+    `<div class="vp">` +
+    `<video class="vp-video" playsinline src="${esc(mediaUrl(rel))}"></video>` +
+    `<div class="vp-bar">` +
+    `<button class="vp-btn" data-action="vp-play" aria-label="Play">▶</button>` +
+    `<span class="vp-time" data-vp-time>0:00 / 0:00</span>` +
+    `<input class="vp-seek" data-input="vp-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">` +
+    `<button class="vp-btn" data-action="vp-mute" aria-label="Mute">🔊</button>` +
+    `<button class="vp-btn" data-action="vp-full" aria-label="Fullscreen">⛶</button>` +
+    `<button class="vp-btn" data-action="vp-menu" aria-label="Player menu">⋮</button>` +
+    `<div class="vp-pop" data-vp-pop hidden>` +
+    qualities +
+    `<a class="vp-item" href="${esc(mediaUrl(rel))}?download=1">⬇ Download</a>` +
+    `<div class="vp-sep"></div>` +
+    `<div class="vp-sec">Speed</div>` +
+    `<div class="vp-speeds">${speeds}</div>` +
+    `<button class="vp-item" data-action="vp-pip">⧉ Picture-in-picture</button>` +
+    `</div></div></div>`;
+  wireVideo();
 }
-onAction('vid-source', el => {
-  if (_VID) renderVideo(_VID.opts[Number(el.dataset.i)][1]);
+
+function wireVideo() {
+  const body = document.getElementById('modalBody');
+  const video = body.querySelector('.vp-video');
+  const seek = body.querySelector('.vp-seek');
+  const time = body.querySelector('[data-vp-time]');
+  const playBtn = body.querySelector('[data-action="vp-play"]');
+  const muteBtn = body.querySelector('[data-action="vp-mute"]');
+  _VID.el = { video, seek, time, playBtn, muteBtn, pop: body.querySelector('[data-vp-pop]') };
+  const sync = () => {
+    const d = video.duration || 0;
+    seek.value = d ? Math.round((video.currentTime / d) * 1000) : 0;
+    time.textContent = fmtDur(video.currentTime * 1000) + ' / ' + fmtDur(d * 1000);
+  };
+  video.addEventListener('loadedmetadata', sync);
+  video.addEventListener('timeupdate', sync);
+  video.addEventListener('play', () => {
+    playBtn.textContent = '⏸';
+  });
+  video.addEventListener('pause', () => {
+    playBtn.textContent = '▶';
+  });
+  video.addEventListener('ended', () => {
+    playBtn.textContent = '▶';
+  });
+  sync();
+  video.play().catch(() => {});
+}
+
+onAction('vp-play', () => {
+  const v = _VID && _VID.el && _VID.el.video;
+  if (!v) return;
+  if (v.paused) v.play().catch(() => {});
+  else v.pause();
+});
+onInput('vp-seek', el => {
+  const v = _VID && _VID.el && _VID.el.video;
+  if (v && v.duration) v.currentTime = (Number(el.value) / 1000) * v.duration;
+});
+onAction('vp-mute', () => {
+  const e = _VID && _VID.el;
+  if (!e) return;
+  e.video.muted = !e.video.muted;
+  e.muteBtn.textContent = e.video.muted ? '🔇' : '🔊';
+});
+onAction('vp-full', () => {
+  const e = _VID && _VID.el;
+  if (!e) return;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (e.video.parentElement.requestFullscreen)
+    e.video.parentElement.requestFullscreen().catch(() => {});
+});
+onAction('vp-pip', () => {
+  const e = _VID && _VID.el;
+  if (!e) return;
+  if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+  else e.video.requestPictureInPicture().catch(() => {});
+});
+onAction('vp-menu', () => {
+  const e = _VID && _VID.el;
+  if (!e) return;
+  const show = e.pop.hidden;
+  e.pop.hidden = !show;
+  if (!show) return;
+  // Click-away closes the menu; the toggle button is exempt so the
+  // capture-phase listener cannot eat the very click that opened it.
+  const away = ev => {
+    if (e.pop.contains(ev.target) || ev.target.closest('[data-action="vp-menu"]')) return;
+    e.pop.hidden = true;
+    document.removeEventListener('click', away, true);
+  };
+  document.addEventListener('click', away, true);
+});
+onAction('vp-quality', el => {
+  const k = Number(el.dataset.k);
+  if (!_VID || k === _VID.idx) return;
+  const at = _VID.el.video.currentTime;
+  _VID.idx = k;
+  renderVideo();
+  const v = _VID.el.video;
+  // The renditions are different files but the same minute of the visit —
+  // resume near the old position instead of restarting.
+  v.addEventListener(
+    'loadedmetadata',
+    () => {
+      try {
+        v.currentTime = Math.min(at, v.duration || at);
+      } catch (e) {
+        /* seeking before the metadata is usable — start over */
+      }
+      v.play().catch(() => {});
+    },
+    { once: true },
+  );
+});
+onAction('vp-speed', el => {
+  const e = _VID && _VID.el;
+  if (!e) return;
+  e.video.playbackRate = Number(el.dataset.r);
+  e.pop
+    .querySelectorAll('[data-action="vp-speed"]')
+    .forEach(b => b.classList.toggle('on', b === el));
 });
 
 function openGallery(list, title) {

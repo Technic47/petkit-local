@@ -1807,6 +1807,11 @@ table.tl-dbgt td:first-child {
 /* The modal's dismiss button, out of the content flow in the top-right. */
 .modal-close {
   float: right;
+  /* Positioned so it out-stacks the video player: its .vp wrapper is
+     positioned too, and a positioned box paints over (and steals clicks
+     from) a plain float. Without z-index the ✕ sat under the video. */
+  position: relative;
+  z-index: 40;
 }
 
 /* ==== HELP ==== */
@@ -1881,4 +1886,128 @@ button.help[aria-expanded='true'] {
 }
 img.live-video {
   height: auto;
+}
+
+/* --- the Timeline player's own controls ---------------------------------
+   The browser's ⋮ menu cannot be extended from the page, so the player
+   draws its own bar and menu. Everything rides the theme variables; the
+   popup mimics the native menu (rounded panel, hover rows, a section
+   label, checkmarked current item) without pretending to be it. */
+.vp {
+  position: relative;
+}
+.vp-video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  background: #000;
+  border-radius: 10px 10px 0 0;
+}
+.vp-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--card2);
+  border-radius: 0 0 10px 10px;
+}
+.vp-btn {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  padding: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.vp-btn:hover {
+  background: rgba(127, 127, 127, 0.14);
+}
+.vp-time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted, #8a919b);
+  white-space: nowrap;
+}
+.vp-seek {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--accent);
+}
+.vp-pop {
+  position: absolute;
+  right: 6px;
+  bottom: calc(100% + 6px);
+  min-width: 250px;
+  max-width: 330px;
+  background: var(--card);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.22));
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  padding: 6px;
+  z-index: 30;
+}
+.vp-sec {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--muted, #8a919b);
+  padding: 6px 10px 2px;
+}
+.vp-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.vp-item:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+.vp-item.on {
+  color: var(--accent);
+}
+.vp-speeds {
+  display: flex;
+  gap: 4px;
+  padding: 2px 8px 6px;
+}
+.vp-speed {
+  flex: 1;
+  background: none;
+  border: 1px solid rgba(127, 127, 127, 0.25);
+  color: inherit;
+  font-size: 12px;
+  padding: 4px 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.vp-speed.on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.vp-sep {
+  height: 1px;
+  background: rgba(127, 127, 127, 0.18);
+  margin: 4px 6px;
+}
+.vp:fullscreen {
+  display: flex;
+  flex-direction: column;
+  background: #000;
+}
+.vp:fullscreen .vp-video {
+  max-height: none;
+  flex: 1;
+  min-height: 0;
+  border-radius: 0;
 }
