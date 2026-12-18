@@ -1,49 +1,100 @@
-import { api, toast } from './core.js';
-import { onAction, onChange } from './delegate.js';
-import { PENDING_EDITS, editKey } from './entities.js';
+import { api, esc, toast } from './core.js';
+import { onAction } from './delegate.js';
 import { loadDevices, scheduleRefresh, scheduleDetail } from './devices.js';
 
-onChange('set-entity-switch', el =>
+//: Controls are buttons (see controlRow in entities.js): a switch toggles in
+//: place and turns green; number/time/select open this picker. It lives on
+//: <body>, outside the panel body, so a WS repaint cannot eat a half-typed
+//: value — which is what the old PENDING_EDITS map worked around for inline
+//: inputs.
+let PICKER = null;
+function closePicker() {
+  if (!PICKER) return;
+  document.removeEventListener('click', PICKER.away, true);
+  PICKER.remove();
+  PICKER = null;
+}
+onAction('ctrl-toggle', el =>
   setEntity(
     Number(el.dataset.id),
     el.dataset.key,
-    el.checked ? 'ON' : 'OFF',
+    el.dataset.on === '1' ? 'OFF' : 'ON',
     null,
     el.dataset.kind,
   ),
 );
-onChange('set-entity-select', el =>
-  setEntity(Number(el.dataset.id), el.dataset.key, el.value, null, el.dataset.kind),
-);
-onAction('set-entity-time', el => {
-  const input = el.closest('.cn').querySelector('input');
-  if (!input.value) return toast('Pick a time first');
-  // Sent verbatim. The server parses it, and it is the only place that decides
-  // what a valid time is — the browser's own picker is not the authority.
-  setEntity(Number(el.dataset.id), el.dataset.key, input.value, null, el.dataset.kind);
+onAction('ctrl-pick', el => {
+  closePicker();
+  const pop = document.createElement('div');
+  pop.className = 'ctrl-pop';
+  pop.dataset.id = el.dataset.id;
+  pop.dataset.key = el.dataset.key;
+  pop.dataset.component = el.dataset.component;
+  if (el.dataset.kind) pop.dataset.kind = el.dataset.kind;
+  if (el.dataset.component === 'select') {
+    const opts = JSON.parse(el.dataset.options || '[]');
+    pop.innerHTML = opts.length
+      ? opts
+          .map(
+            o =>
+              `<button class="ctrl-opt" data-action="ctrl-choose" data-val="${esc(o)}">${esc(o)}</button>`,
+          )
+          .join('')
+      : '<span class="mut">No options</span>';
+  } else if (el.dataset.component === 'time') {
+    pop.innerHTML =
+      `<input type="time" class="ctrl-in" step="60" value="${esc(el.dataset.value)}">` +
+      '<button class="mini" data-action="ctrl-apply">OK</button>';
+  } else {
+    pop.innerHTML =
+      `<input type="number" class="ctrl-in" value="${esc(el.dataset.value)}" min="${esc(el.dataset.min)}" max="${esc(el.dataset.max)}" step="${esc(el.dataset.step)}">` +
+      '<button class="mini" data-action="ctrl-apply">OK</button>';
+  }
+  document.body.appendChild(pop);
+  const r = el.getBoundingClientRect();
+  pop.style.left =
+    Math.max(8, Math.min(r.left + window.scrollX, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+  pop.style.top = r.bottom + window.scrollY + 6 + 'px';
+  pop.away = ev => {
+    const t = ev.target;
+    if (!pop.contains(t) && !(t.closest && t.closest('[data-action="ctrl-pick"]'))) closePicker();
+  };
+  document.addEventListener('click', pop.away, true);
+  PICKER = pop;
+  const inp = pop.querySelector('input');
+  if (inp) inp.focus();
 });
-onAction('set-entity-number', el => {
-  const input = el.closest('.cn').querySelector('input');
-  const v = Number(input.value);
-  const min = Number(input.min),
-    max = Number(input.max);
-  // The min/max attributes only bound the spinner and the browser's own
-  // validity flag; nothing stops a typed value going straight through. Out of
-  // range is refused here rather than clamped, because a silently different
-  // number is worse than being told no -- and the server refuses it too, since
-  // the panel is not the only way in.
-  if (input.value === '' || Number.isNaN(v)) return toast('Enter a number');
-  if (v < min || v > max) return toast(`Must be between ${min} and ${max}`);
-  setEntity(
-    Number(el.dataset.id),
-    el.dataset.key,
-    input.value,
-    () => {
-      PENDING_EDITS.delete(editKey(el.dataset.id, el.dataset.key));
-      input.classList.remove('dirty');
-    },
-    el.dataset.kind,
-  );
+onAction('ctrl-choose', el => {
+  if (!PICKER) return;
+  const { id, key, kind } = PICKER.dataset;
+  setEntity(Number(id), key, el.dataset.val, null, kind);
+  closePicker();
+});
+onAction('ctrl-apply', () => {
+  if (!PICKER) return;
+  const input = PICKER.querySelector('input');
+  if (!input) return closePicker();
+  const { id, key, kind, component } = PICKER.dataset;
+  if (component === 'time') {
+    // Sent verbatim. The server parses it, and it is the only place that
+    // decides what a valid time is — the browser's picker is not the authority.
+    if (!input.value) return toast('Pick a time first');
+  } else {
+    const v = Number(input.value);
+    const min = Number(input.min),
+      max = Number(input.max);
+    // Out of range is refused rather than clamped: a silently different number
+    // is worse than being told no — and the server refuses it too, since the
+    // panel is not the only way in.
+    if (input.value === '' || Number.isNaN(v)) return toast('Enter a number');
+    if (input.min !== '' && input.max !== '' && (v < min || v > max))
+      return toast(`Must be between ${min} and ${max}`);
+  }
+  setEntity(Number(id), key, input.value, null, kind);
+  closePicker();
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') closePicker();
 });
 
 onAction('send-action', el =>

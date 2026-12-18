@@ -695,7 +695,7 @@ function renderPanelBody(d) {
           'controls',
           'Controls',
           `
-    <div class="ctrls">${controls.map(e => controlRow(d.id, e)).join('')}</div>`,
+    <div class="ctrl-grid">${controls.map(e => controlRow(d.id, e)).join('')}</div>`,
         )
       : ''
   }

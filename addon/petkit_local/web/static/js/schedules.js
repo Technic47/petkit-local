@@ -302,7 +302,7 @@ function renderSchedules(d, sectionEntities) {
   )}</summary>
     ${
       times.length
-        ? `<div class="ctrls">${times.map(e => controlRow(d.id, e)).join('')}</div>
+        ? `<div class="ctrl-grid">${times.map(e => controlRow(d.id, e)).join('')}</div>
     <p class="sub">Those two are a single time of day. The periods below are RANGES — a start and an end — which is why they look different.</p>`
         : ''
     }

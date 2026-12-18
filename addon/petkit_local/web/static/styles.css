@@ -2033,3 +2033,73 @@ details.card > summary {
   font-size: 14px;
   text-align: center;
 }
+
+/* Controls as buttons: neutral when off, green when on. The picker is the
+   "choose, or type a value" popover for number/time/select entities. */
+.ctrl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+.ctrl-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.ctrl-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctrl-btn:hover {
+  border-color: var(--muted-foreground, rgba(127, 127, 127, 0.5));
+}
+.ctrl-btn.on {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(22, 163, 74, 0.55);
+  color: rgb(22, 163, 74);
+}
+.ctrl-pop {
+  position: absolute;
+  z-index: 40;
+  min-width: 160px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--card, #1e1e1e);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.ctrl-opt {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ctrl-opt:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+.ctrl-pop .ctrl-in {
+  width: 120px;
+}
