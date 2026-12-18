@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try{var t=localStorage.getItem('petkit-theme');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t}catch(e){}</script>
 <title>PetKit Local</title>
 <link rel="stylesheet" href="static/styles.css?v={{ asset_version }}">
 </head>
@@ -18,6 +19,7 @@
     <button data-tab="setup" role="tab" aria-selected="false" aria-controls="tab-setup">Setup</button>
   </nav>
   <span class="grow"></span>
+  <button id="themeBtn" class="pill" data-action="theme-menu" title="Interface theme">🌗 System</button>
   <span id="wsState" class="pill">…</span>
 </header>
 <main>

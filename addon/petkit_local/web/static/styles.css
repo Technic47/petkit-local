@@ -42,8 +42,13 @@
   --bad: #ef4444;
   --warn: #f59e0b;
 }
+/* Dark theme. Two selectors on purpose: the media query is "the OS says dark
+   and nothing overrides it" ('system' in the nav bar's picker leaves no
+   data-theme attribute at all), the attribute rule is "the picker says dark".
+   Keep the two variable lists in sync. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
     --bg: #0f1216;
     --card: #1a1e24;
     --card2: #20262d;
@@ -51,6 +56,20 @@
     --mut: #9aa4b2;
     --line: #2a2f36;
   }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1216;
+  --card: #1a1e24;
+  --card2: #20262d;
+  --fg: #e6e8eb;
+  --mut: #9aa4b2;
+  --line: #2a2f36;
+}
+/* Forcing light has to say so too: the base declares "light dark", which
+   lets native widgets follow the OS even while the palette is pinned. */
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 /* ==== BASE ==== */
 * {
@@ -124,6 +143,11 @@ nav button.on {
   border: 1px solid var(--line);
   color: var(--mut);
   white-space: nowrap;
+}
+button.pill {
+  cursor: pointer;
+  background: none;
+  font-family: inherit;
 }
 .pill.ok {
   color: var(--ok);
