@@ -2,6 +2,7 @@
 
 - run_cmd delivery over MQTT or the heartbeat queue, whichever the device is
   actually using (`build_run_cmd` documents the envelope)
+- SSH fast path for command capture when the ssh patcher is applied (`ssh_run`)
 - Temporary httpd on the device for file download
 - File staging on the add-on for device wget
 - Unified app_init.sh wrapper generation
@@ -59,7 +60,8 @@ def set_patch_storage_dir(device: Device, storage_dir: str) -> None:
 
 async def detect_patch_storage_dir(device: Device, device_ip: str, *,
                                    bridge: Any = None,
-                                   timeout: float = 60.0) -> str:
+                                   timeout: float = 60.0,
+                                   data_dir: str | None = None) -> str:
     """Detect whether patches should persist under /system or /opt.
 
     The persistent app storage carries user.conf: Ingenic exposes it under
@@ -71,7 +73,7 @@ async def detect_patch_storage_dir(device: Device, device_ip: str, *,
         "[ -f /opt/user.conf ] && echo STORAGE /opt"
     )
     text = await run_cmd_capture(device, device_ip, command, bridge=bridge,
-                                 timeout=timeout)
+                                 timeout=timeout, data_dir=data_dir)
     for storage_dir in ("/system", "/opt"):
         if f"STORAGE {storage_dir}" in (text or ""):
             set_patch_storage_dir(device, storage_dir)
@@ -210,10 +212,124 @@ async def download_from_device(device_ip: str, filename: str, timeout: float = 3
             return data
 
 
+# --------------- SSH fast path (Persistent SSH Access) -----------------------
+# Once the ssh patcher is applied the device runs dropbear on port 22 (see
+# PRE_INIT_BLOCKS below). A command sent there answers in a second or two —
+# versus the 30-60 s heartbeat/MQTT round trip below — and it works while
+# MQTT is down, which is exactly when patching matters most. The container
+# keeps its own keypair under {data_dir}/ssh/ and the public half rides into
+# the device's authorized_keys at ssh-patcher install time, so the fast path
+# needs no user key at all.
+
+SSH_PORT = 22
+SSH_USER = "root"
+#: RSA rather than ed25519: the shipped dropbear documents RSA/ECDSA pubkey
+#: auth and its version is not pinned, so the broadest algorithm wins. The
+#: pair is generated once, at the first ssh-patcher apply.
+SSH_KEY_NAME = "id_rsa"
+SSH_KEY_BITS = "2048"
+#: Probe and connect timeouts stay short on purpose: the fast path must never
+#: be the reason a patch run is slow when SSH is absent.
+SSH_PROBE_TIMEOUT = 1.5
+SSH_CONNECT_TIMEOUT = 3
+
+
+def ssh_dir(data_dir: str) -> str:
+    return os.path.join(data_dir, "ssh")
+
+
+def ssh_key_path(data_dir: str) -> str:
+    return os.path.join(ssh_dir(data_dir), SSH_KEY_NAME)
+
+
+async def ensure_ssh_keypair(data_dir: str) -> str | None:
+    """The container's private key path, generating the pair on first use.
+
+    None when ssh-keygen is unavailable — the fast path then simply stays off
+    and `run_cmd_capture` uses its transports.
+    """
+    key = ssh_key_path(data_dir)
+    if os.path.isfile(key):
+        return key
+    os.makedirs(ssh_dir(data_dir), exist_ok=True)
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "ssh-keygen", "-t", "rsa", "-b", SSH_KEY_BITS, "-N", "", "-f", key, "-q",
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        await proc.communicate()
+    except (OSError, asyncio.TimeoutError):
+        return None
+    return key if os.path.isfile(key) else None
+
+
+def ssh_pubkey_line(data_dir: str) -> str | None:
+    """The container's public key as one authorized_keys line, or None."""
+    try:
+        with open(ssh_key_path(data_dir) + ".pub") as f:
+            line = f.read().strip()
+    except OSError:
+        return None
+    return line or None
+
+
+async def _ssh_port_open(device_ip: str) -> bool:
+    try:
+        _, writer = await asyncio.wait_for(
+            asyncio.open_connection(device_ip, SSH_PORT), timeout=SSH_PROBE_TIMEOUT)
+        writer.close()
+        return True
+    except (OSError, ValueError, asyncio.TimeoutError):
+        return False
+
+
+async def ssh_run(data_dir: str, device_ip: str, command: str,
+                  *, timeout: float = 15.0) -> str | None:
+    """Run one command over SSH; None whenever the fast path is unusable.
+
+    The key's existence is the cheap gate: it appears only when the ssh
+    patcher was applied, so an unpatched device pays a file check here and
+    nothing more. `accept-new` pins the host key on first contact and refuses
+    to change silently afterwards; BatchMode makes an interactive prompt
+    impossible. A non-zero exit still returns the device's own output — a
+    `df` on a missing mount prints and fails, and the slow path returns that
+    text too.
+    """
+    if not os.path.isfile(ssh_key_path(data_dir)):
+        return None
+    if not await _ssh_port_open(device_ip):
+        return None
+    args = [
+        "ssh", "-i", ssh_key_path(data_dir),
+        "-o", "BatchMode=yes",
+        "-o", f"UserKnownHostsFile={os.path.join(ssh_dir(data_dir), 'known_hosts')}",
+        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", f"ConnectTimeout={SSH_CONNECT_TIMEOUT}",
+        f"{SSH_USER}@{device_ip}",
+        f"{{ {command}; }} 2>&1",
+    ]
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    except (OSError, ValueError):
+        return None
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.communicate()  # reap, so no zombie is left behind
+        return None
+    return out.decode("utf-8", "replace")
+
+
 async def run_cmd_capture(device: Device, device_ip: str, command: str, *,
                           bridge: Any = None, port: int = DEVICE_PROBE_PORT,
-                          timeout: float = 60.0, poll_interval: float = 3.0) -> str | None:
+                          timeout: float = 60.0, poll_interval: float = 3.0,
+                          data_dir: str | None = None) -> str | None:
     """Run a shell command on the device and return what it printed.
+
+    When `data_dir` holds the container's SSH key and the device answers on
+    port 22, the command runs over SSH instead — see `ssh_run`. The fast path
+    creates nothing on the device, so the /tmp dance below is untouched.
 
     `send_run_cmd` is fire-and-forget and `wait_for_heartbeat` only reports that
     the queue drained, so until now nothing here could read a command's OUTPUT.
@@ -238,6 +354,16 @@ async def run_cmd_capture(device: Device, device_ip: str, command: str, *,
         never produced it within `timeout`. Never raises for a device-side
         failure — the caller decides what an unknown result means.
     """
+    # SSH fast path: seconds instead of the heartbeat round trip, and alive
+    # while MQTT is down. Capped well below `timeout`: a hung SSH command
+    # must not eat the whole capture budget before the transports get a turn.
+    if data_dir:
+        fast = await ssh_run(data_dir, device_ip, command, timeout=min(timeout, 15.0))
+        if fast is not None:
+            log.info("Patcher: SSH fast path captured %d bytes for device %d",
+                     len(fast), device.petkit_id)
+            return fast
+
     nonce = secrets.token_hex(8)
     name = f"pk_{nonce}"
     sentinel = f"__PK_END_{nonce}"
@@ -360,7 +486,8 @@ def _fmt_bytes(n: int) -> str:
 
 async def ensure_space_for(device: Device, device_ip: str, *, write_bytes: int,
                            targets: Sequence[str] = (), bridge: Any = None,
-                           mount: str = "/system", timeout: float = 60.0) -> str:
+                           mount: str = "/system", timeout: float = 60.0,
+                           data_dir: str | None = None) -> str:
     """Check the device has room for a patch, before anything is written.
 
     Reads `df` and the current sizes of `targets` in ONE round trip, so a
@@ -379,7 +506,8 @@ async def ensure_space_for(device: Device, device_ip: str, *, write_bytes: int,
     """
     quoted = " ".join(targets)
     command = f"df -k {mount}" + (f"; wc -c {quoted}" if quoted else "")
-    text = await run_cmd_capture(device, device_ip, command, bridge=bridge, timeout=timeout)
+    text = await run_cmd_capture(device, device_ip, command, bridge=bridge,
+                                 timeout=timeout, data_dir=data_dir)
 
     if text is None:
         return (f"WARNING: could not read {mount} free space (no answer from the device) "

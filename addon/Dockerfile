@@ -67,14 +67,15 @@ COPY requirements.txt .
 # cryptography itself ships an armv7 wheel, which is the whole reason this branch
 # uses a glibc base. The toolchain is purged in the same layer so it never
 # reaches the shipped image; `libffi-dev` goes with it, while the libffi runtime
-# stays because Python's own `_ctypes` depends on it.
+# stays because Python's own `_ctypes` depends on it. openssh-client serves
+# the patchers' SSH fast path (patchers/common.py: ssh_run).
 RUN set -eux; \
     if command -v apk >/dev/null 2>&1; then \
-        apk add --no-cache ffmpeg; \
+        apk add --no-cache ffmpeg openssh-client; \
         pip install --no-cache-dir -r requirements.txt; \
     else \
         apt-get update; \
-        apt-get install -y --no-install-recommends ffmpeg gcc g++ libc6-dev libffi-dev; \
+        apt-get install -y --no-install-recommends ffmpeg openssh-client gcc g++ libc6-dev libffi-dev; \
         pip install --no-cache-dir -r requirements.txt; \
         apt-get purge -y gcc g++ libc6-dev libffi-dev; \
         apt-get autoremove -y; \

@@ -27,8 +27,8 @@ from petkit_local.patchers.common import (
     DEVICE_HTTPD_PORT, TALK_SINK_NAME, TALK_SINK_SCRIPT, app_init_wrapper_path,
     build_wrapper_remove_cmd, cleanup_staged, detect_patch_storage_dir,
     download_from_device, ensure_space_for, generate_app_init_wrapper, md5hex,
-    patched_file_path, patcher_device_files, send_run_cmd, stage_file,
-    wait_for_heartbeat,
+    patched_file_path, patcher_device_files, send_run_cmd, ssh_pubkey_line,
+    stage_file, wait_for_heartbeat,
 )
 from petkit_local.patchers.mqtt import PATCHER_INFO as MQTT_PATCHER, patch_ctrl
 from petkit_local.patchers.ssh import (
@@ -224,7 +224,8 @@ async def _patcher_apply(d: Device, patcher_id: str, device_ip: str, download_ba
     cfg = app.get("cfg", {})
     data_dir = cfg.get("data_dir", "/data") if "data_dir" in cfg else "/data"
     P = f"[{patcher_id}]"
-    storage_dir = await detect_patch_storage_dir(d, device_ip, bridge=bridge)
+    storage_dir = await detect_patch_storage_dir(d, device_ip, bridge=bridge,
+                                                 data_dir=data_dir)
     reg.save()
     wrapper_path = app_init_wrapper_path(d)
 
@@ -276,7 +277,7 @@ async def _patcher_apply(d: Device, patcher_id: str, device_ip: str, download_ba
         hub.publish("patcher", did, f"{P} " + await ensure_space_for(
             d, device_ip, write_bytes=len(patched),
             targets=[device_path, wrapper_path], bridge=bridge,
-            mount=storage_dir))
+            mount=storage_dir, data_dir=data_dir))
 
         stage_file(staged_name, patched, did)
         hub.publish("patcher", did, f"{P} uploading {staged_name} to device...")
@@ -316,13 +317,17 @@ async def _patcher_apply(d: Device, patcher_id: str, device_ip: str, download_ba
         with open(bin_path, "rb") as f:
             dropbear = f.read()
 
-        authkeys = (pubkey.strip() + "\n").encode()
+        # The user's key AND the container's own: run_cmd_capture's SSH fast
+        # path logs in with the container key, and a re-apply must not drop
+        # either half.
+        our_key = ssh_pubkey_line(data_dir)
+        authkeys = ((pubkey.strip() + "\n") + (our_key + "\n" if our_key else "")).encode()
         ssh_paths = patcher_device_files(SSH_PATCHER, d)
         hub.publish("patcher", did, f"{P} checking free space on device...")
         hub.publish("patcher", did, f"{P} " + await ensure_space_for(
             d, device_ip, write_bytes=len(dropbear) + len(authkeys) + DBKEY_RESERVE_BYTES,
             targets=[*ssh_paths, wrapper_path],
-            bridge=bridge, mount=storage_dir))
+            bridge=bridge, mount=storage_dir, data_dir=data_dir))
 
         stage_file(bin_name, dropbear, did)
         stage_file(AUTHKEYS_STAGED_NAME, authkeys, did)
@@ -351,7 +356,8 @@ async def _patcher_apply(d: Device, patcher_id: str, device_ip: str, download_ba
         hub.publish("patcher", did, f"{P} checking free space on device...")
         hub.publish("patcher", did, f"{P} " + await ensure_space_for(
             d, device_ip, write_bytes=len(sink),
-            targets=[sink_path, wrapper_path], bridge=bridge, mount=storage_dir))
+            targets=[sink_path, wrapper_path], bridge=bridge,
+            mount=storage_dir, data_dir=data_dir))
 
         stage_file(TALK_SINK_NAME, sink, did)
         hub.publish("patcher", did, f"{P} uploading sink script to {sink_path}...")
@@ -374,7 +380,7 @@ async def _patcher_apply(d: Device, patcher_id: str, device_ip: str, download_ba
         hub.publish("patcher", did, f"{P} checking free space on device...")
         hub.publish("patcher", did, f"{P} " + await ensure_space_for(
             d, device_ip, write_bytes=0, targets=[wrapper_path], bridge=bridge,
-            mount=storage_dir))
+            mount=storage_dir, data_dir=data_dir))
 
     active = _get_active_patchers(d)
     active.add(patcher_id)
@@ -417,8 +423,10 @@ async def _patcher_remove(d: Device, patcher_id: str, device_ip: str, download_b
     did = d.petkit_id
     reg = app["registry"]
     bridge = app.get("bridge")  # see _patcher_apply
+    cfg = app.get("cfg", {})
+    data_dir = cfg.get("data_dir", "/data") if "data_dir" in cfg else "/data"
     P = f"[{patcher_id}]"
-    await detect_patch_storage_dir(d, device_ip, bridge=bridge)
+    await detect_patch_storage_dir(d, device_ip, bridge=bridge, data_dir=data_dir)
     reg.save()
     wrapper_path = app_init_wrapper_path(d)
 
