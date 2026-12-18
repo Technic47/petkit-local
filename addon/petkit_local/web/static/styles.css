@@ -2011,3 +2011,25 @@ img.live-video {
   min-height: 0;
   border-radius: 0;
 }
+
+/* Device-panel sections: a card whose title folds. The summary wears the old
+   <h3> look so the panel reads the same open or shut; the browser's own ▸
+   marker is the affordance that it folds. */
+details.card > summary {
+  font-size: 1.17em;
+  font-weight: bold;
+  margin: 0 0 10px;
+  cursor: pointer;
+}
+
+/* The Actions grid: chunky tiles instead of a wrapped row of small buttons. */
+.act-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.act-grid .act {
+  padding: 12px 14px;
+  font-size: 14px;
+  text-align: center;
+}

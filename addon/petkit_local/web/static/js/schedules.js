@@ -1,7 +1,7 @@
 import { api, esc, toast } from './core.js';
 import { onAction, onChange, onSection } from './delegate.js';
 import { help } from './help.js';
-import { DEV_DETAIL, devPanel, ENTITY_SECTION, scheduleDetail } from './devices.js';
+import { DEV_DETAIL, devPanel, ENTITY_SECTION, scheduleDetail, secOpen } from './devices.js';
 import { setEntity } from './commands.js';
 import { controlRow } from './entities.js';
 
@@ -297,9 +297,9 @@ function renderSchedules(d, sectionEntities) {
     })
     .join('');
 
-  return `<div class="card sched-card"><h3>Schedules${help(
+  return `<details class="card sched-card" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="schedules"${secOpen(d.id, 'schedules', false) ? ' open' : ''}><summary>Schedules${help(
     'The device runs these on its own clock — this app answers when it asks. Times are local, and nothing is set for you: a schedule you have not filled in is empty, and the device is simply not restricted. A period that ends before it starts runs through midnight, which is normal and is how PetKit’s own app writes quiet hours.',
-  )}</h3>
+  )}</summary>
     ${
       times.length
         ? `<div class="ctrls">${times.map(e => controlRow(d.id, e)).join('')}</div>
@@ -320,7 +320,7 @@ function renderSchedules(d, sectionEntities) {
         )
         .join('')}</details>`
         : ''
-    }</div>`;
+    }</details>`;
 }
 
 // The Schedules card is part of a device panel, and `devices.js` draws it —
