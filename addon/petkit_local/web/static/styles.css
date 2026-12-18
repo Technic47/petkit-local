@@ -2103,3 +2103,39 @@ details.card > summary {
 .ctrl-pop .ctrl-in {
   width: 120px;
 }
+
+/* The inline live block: a small snapshot preview that expands in place. */
+.live-card {
+  position: relative;
+}
+.live-stage-slot {
+  min-height: 180px;
+  border-radius: 10px;
+  background: #000;
+}
+.live-card .live-stage {
+  position: relative;
+  cursor: pointer;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+}
+.live-card.big .live-stage {
+  cursor: default;
+}
+.live-card .live-video {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+  background: #000;
+}
+.live-card.big .live-video {
+  height: 420px;
+}
+.live-card-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}

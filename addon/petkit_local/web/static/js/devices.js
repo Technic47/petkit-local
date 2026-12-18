@@ -3,6 +3,7 @@ import { onAction, onChange, onToggle, renderSection } from './delegate.js';
 import { help } from './help.js';
 import { SHOW_ALL, entityTable, controlRow } from './entities.js';
 import { DEVLOG_REASONS } from './log.js';
+import { mountLiveStages } from './live.js';
 
 let DEVICES = [];
 let ACCESSORIES = [];
@@ -285,6 +286,7 @@ function paintPanelBody(id) {
   // ~10s, a repaint would silently wipe a half-typed raw command or schedule.
   if (body.contains(document.activeElement)) return;
   body.innerHTML = renderPanelBody(d);
+  mountLiveStages(body);
 }
 
 // The device echoes back which mugshots it actually holds, as the
@@ -671,6 +673,12 @@ function renderPanelBody(d) {
   }
 
   ${
+    d.streams && d.streams.rtsp
+      ? devSec(d.id, 'live', 'Live view', renderSection('livecard', d), true)
+      : ''
+  }
+
+  ${
     d.actions.length
       ? devSec(
           d.id,
@@ -843,7 +851,6 @@ function renderPanelBody(d) {
           )}`,
           `
     <p class="sub">Recorded clips and snapshots are in the <a data-action="goto-tab" data-tab="timeline">Timeline</a> and in Home Assistant's media browser.</p>
-    ${renderSection('live', d)}
     ${
       // The stream addresses live HERE and not on the Patchers tab: that card is
       // about applying and undoing a change to the firmware, and once it is

@@ -1,32 +1,32 @@
-// The Live view player — the browser half of the in-panel live view.
+// The inline Live view block on the device card — the browser half of the
+// in-panel live view.
 //
 // The backend half is a same-origin proxy for the streaming subset of go2rtc's
 // loopback API (`web/api/stream.py`): `api/webrtc` (WHEP-style SDP exchange),
 // `api/frame.jpeg` (single frames). This module owns the watching side: a
-// Watch-live button on the device's Camera & media card that opens the panel's
-// modal with a <video> — WebRTC first, one-frame-per-second JPEG snapshots as
-// the fallback — and the cooldown the device's camera demands.
+// small always-mounted preview on the card — one-frame-per-second JPEG
+// snapshots — that expands in place to full-quality WebRTC when tapped. No
+// modal: the preview itself becomes the player.
 //
-// WHY A MODAL AND NOT AN INLINE <video>: the devices panel is re-rendered
-// wholesale through innerHTML on every WS refresh (see devices.js), which
-// would destroy a playing MediaStream's element mid-stream. The modal sits
-// outside that subtree, so the stream survives refreshes; the card itself only
-// carries re-render-safe markup — a button whose state is read back from this
-// module's maps at render time.
+// WHY THE STAGE LIVES IN A MAP AND NOT IN THE MARKUP: the devices panel is
+// re-rendered wholesale through innerHTML on every WS refresh (see devices.js),
+// which would destroy a playing MediaStream's element mid-stream and detach a
+// polling <img>. The stage node (img or video) therefore lives HERE, keyed by
+// device id; after each repaint the card carries an empty [data-live-stage]
+// placeholder and mountLiveStages() — called by paintPanelBody — moves the
+// real stage back into it. The stream never notices. Collapsing the panel
+// empties the body; the polling guard below then retires the session, and the
+// next paint remounts it.
 //
-// WHY THE COOLDOWN: go2rtc holds ONE connection to the device however many
-// viewers attach, and drops the producer when the last viewer leaves — but the
-// device's tserver needs seconds between opens (measured: back-to-back opens
-// fail, six seconds apart all succeed; see media/go2rtc.py's docstring). So
-// stopping and failing arm a short cooldown during which the button is
-// disabled with a countdown, instead of the user watching a connect that
-// cannot succeed.
-//
-// Closing the modal is media.js's business (✕ and backdrop), and this module
-// must not reach into its handler table — one name, one handler. The hidden
-// class every close path adds is therefore the teardown trigger, watched with
-// a MutationObserver, so each path releases the camera and arms the cooldown
-// exactly once.
+// WHY SNAPSHOTS KEEP THE PRODUCER WARM: go2rtc holds ONE connection to the
+// device however many viewers attach, and drops the producer when the last
+// viewer leaves — but the device's tserver needs seconds between opens
+// (measured: back-to-back opens fail, six seconds apart all succeed; see
+// media/go2rtc.py's docstring). The card's 1 fps snapshot polling IS a viewer:
+// it keeps the producer alive, so expanding to WebRTC attaches to a warm
+// stream (no cooldown), and collapsing back hands it straight to the snapshots
+// (no cooldown either). The cooldown only arms on a real failure, when the
+// producer actually dropped.
 
 import { BASE, esc, toast } from './core.js';
 import { onAction, onSection } from './delegate.js';
@@ -43,9 +43,9 @@ const GATHER_TIMEOUT_MS = 2500;
 //: mostly burns the device's camera budget.
 const SNAP_INTERVAL_MS = 1000;
 const SNAP_MAX_FAILURES = 3;
-const IDLE_NOTE = 'The camera wakes only while you watch — it goes back to sleep when you stop.';
 
 const SESSIONS = new Map(); // device id -> live session
+const STAGES = new Map(); // device id -> stage element (img or video)
 const COOLDOWN_UNTIL = new Map(); // device id -> epoch ms
 let cooldownTicker = null;
 
@@ -75,7 +75,7 @@ function stopSession(id, { cooldown = true } = {}) {
       // close() on an already-closed peer is the only thing this can throw
     }
   }
-  if (s.img && s.img.src.startsWith('blob:')) URL.revokeObjectURL(s.img.src);
+  if (s.img && s.img.src && s.img.src.startsWith('blob:')) URL.revokeObjectURL(s.img.src);
   if (cooldown) armCooldown(id);
 }
 
@@ -88,19 +88,12 @@ function armCooldown(id) {
 function tickCooldown() {
   const now = Date.now();
   for (const [id, until] of [...COOLDOWN_UNTIL]) {
-    const btn = document.querySelector(`[data-action="live-open"][data-id="${CSS.escape(id)}"]`);
-    const note = btn && btn.parentElement ? btn.parentElement.querySelector('.live-note') : null;
+    const status = document.querySelector(`[data-live="${CSS.escape(id)}"] .live-status`);
     if (until <= now) {
       COOLDOWN_UNTIL.delete(id);
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = '▶ Watch live';
-      }
-      if (note) note.textContent = IDLE_NOTE;
-    } else if (btn) {
-      btn.disabled = true;
-      btn.textContent = `Wait ${Math.ceil((until - now) / 1000)} s`;
-      if (note) note.textContent = 'The camera needs a few seconds between connections.';
+      if (status) status.textContent = '';
+    } else if (status) {
+      status.textContent = `Camera waking — wait ${Math.ceil((until - now) / 1000)} s`;
     }
   }
   if (!COOLDOWN_UNTIL.size) {
@@ -111,23 +104,14 @@ function tickCooldown() {
 
 function fail(session, msg) {
   if (SESSIONS.get(session.id) !== session) return;
-  // The modal stays open with the error in it: the toast is gone in three
-  // seconds, the status line is not, and "what just happened" is exactly
-  // what someone who pressed Play wants to read.
+  // The card stays put with the error in it: the toast is gone in three
+  // seconds, the status line is not, and "what just happened" is exactly what
+  // someone who tapped the preview wants to read. The next repaint mounts a
+  // fresh session and tries again on its own.
   setStatus(session.id, 'Live view failed: ' + msg);
   setMode(session.id, '');
   toast('Live view: ' + msg);
   stopSession(session.id);
-}
-
-// The same two statements media.js's own close-modal runs. Duplicated rather
-// than reached through it because the delegation table holds ONE handler per
-// name and 'close-modal' belongs to media.js; the observer at the bottom of
-// this file makes the duplication safe — teardown rides on the hidden class,
-// whichever path added it.
-function hideModal() {
-  document.getElementById('mediaModal').classList.add('hidden');
-  document.getElementById('modalBody').innerHTML = '';
 }
 
 async function startWebRTC(session, id, video) {
@@ -188,96 +172,176 @@ async function startWebRTC(session, id, video) {
   if (session.mode !== 'webrtc') throw new Error('no media after the offer');
 }
 
-async function startSnapshots(session, id, body) {
-  const stage = body.querySelector('.live-stage');
-  if (!stage) throw new Error('the modal was closed mid-connect');
-  stage.innerHTML = '<img class="live-video" alt="live snapshot">';
-  session.img = stage.querySelector('img');
-  session.mode = 'snap';
-  setStatus(id, 'Snapshot mode · ~1 fps');
-  setMode(id, 'WebRTC unavailable — snapshots through the stream proxy');
+//: The card's snapshot polling. A fetch→blob into the stage <img> rather than
+//: a bare img src: the blob keeps the last good frame on screen while a
+//: transient failure retries, instead of flashing a broken image.
+function startCardSnapshots(s) {
+  const id = s.id;
   const base = `${BASE}api/stream/api/frame.jpeg?src=${encodeURIComponent(id)}`;
   const tick = async () => {
-    if (SESSIONS.get(id) !== session) return;
+    if (SESSIONS.get(id) !== s) return;
+    // The panel was collapsed or the card went away: the body was emptied, so
+    // this stage is detached. Retire quietly — no cooldown, the producer idles
+    // out on its own, and the next paint starts a fresh session.
+    if (!s.img || !s.img.isConnected) {
+      clearInterval(s.timer);
+      s.timer = null;
+      if (SESSIONS.get(id) === s) SESSIONS.delete(id);
+      return;
+    }
     try {
       const r = await fetch(`${base}&t=${Date.now()}`, { cache: 'no-store' });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const url = URL.createObjectURL(await r.blob());
-      const old = session.img.src;
-      session.img.src = url;
-      if (old.startsWith('blob:')) URL.revokeObjectURL(old);
-      session.fails = 0;
+      const old = s.img.src;
+      s.img.src = url;
+      if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
+      s.fails = 0;
     } catch (_) {
-      if (++session.fails >= SNAP_MAX_FAILURES) fail(session, 'camera stream unreachable');
+      if (++s.fails >= SNAP_MAX_FAILURES) fail(s, 'camera stream unreachable');
     }
   };
-  session.timer = setInterval(tick, SNAP_INTERVAL_MS);
-  await tick();
+  s.timer = setInterval(tick, SNAP_INTERVAL_MS);
+  tick();
 }
 
-// The card's Watch-live control. Registered as a SECTION so devices.js can
-// drop it into the Camera & media card without importing this module — the
-// dependency stays one-way, the same contract schedules.js uses.
-onSection('live', d => {
+function buildStage(id) {
+  const stage = document.createElement('div');
+  stage.className = 'live-stage';
+  stage.dataset.action = 'live-expand';
+  stage.dataset.id = id;
+  stage.innerHTML = '<img class="live-video" alt="live snapshot">';
+  return stage;
+}
+
+//: Called by paintPanelBody after every repaint. Moves each stashed stage back
+//: into the card's fresh placeholder, starts the snapshot session for cards
+//: that do not have one yet, and syncs the bar (big class, buttons) with the
+//: session's mode — so a repaint mid-WebRTC comes back exactly as it was.
+export function mountLiveStages(root) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  root.querySelectorAll('[data-live-stage]').forEach(slot => {
+    const id = slot.dataset.liveStage;
+    const card = slot.closest('[data-live]');
+    let stage = STAGES.get(id);
+    if (!stage) {
+      stage = buildStage(id);
+      STAGES.set(id, stage);
+    }
+    slot.replaceWith(stage);
+    let s = SESSIONS.get(id);
+    if (!s) {
+      s = { id, pc: null, img: null, timer: null, mode: 'snap', fails: 0 };
+      SESSIONS.set(id, s);
+    }
+    s.img = stage.querySelector('img');
+    if (s.mode !== 'webrtc' && !s.timer) startCardSnapshots(s);
+    if (card) {
+      const big = s.mode === 'webrtc';
+      card.classList.toggle('big', big);
+      const col = card.querySelector('[data-action="live-collapse"]');
+      const mute = card.querySelector('[data-action="live-mute"]');
+      if (col) col.hidden = !big;
+      if (mute) mute.hidden = !big;
+    }
+  });
+}
+
+// The card's inline live block. Registered as a SECTION so devices.js can drop
+// it into the panel without importing this module for the markup — the
+// dependency stays one-way; mountLiveStages() is the single exception, and
+// live.js imports nothing from devices.js.
+onSection('livecard', d => {
   if (!d || !d.streams || !d.streams.rtsp) return '';
   const id = String(d.id);
-  const until = COOLDOWN_UNTIL.get(id) || 0;
-  const cooling = until > Date.now();
-  return `<div class="live-bar">
-    <button class="act" data-action="live-open" data-id="${esc(id)}" data-name="${esc(d.name || '')}"${cooling ? ' disabled' : ''}>${
-      cooling ? `Wait ${Math.ceil((until - Date.now()) / 1000)} s` : '▶ Watch live'
-    }</button>
-    <span class="live-note mut">${cooling ? 'The camera needs a few seconds between connections.' : IDLE_NOTE}</span>
+  return `<div class="live-card" data-live="${esc(id)}">
+    <div class="live-stage-slot" data-live-stage="${esc(id)}"></div>
+    <div class="live-card-bar">
+      <button class="mini" data-action="live-collapse" data-id="${esc(id)}" hidden>✕ Close</button>
+      <button class="mini" data-action="live-mute" hidden>🔊 Unmute</button>
+      <span class="live-status mut"></span>
+      <span class="grow"></span>
+      <span class="live-mode mut"></span>
+    </div>
   </div>`;
 });
 
-onAction('live-open', async el => {
+//: Tapping the preview: the snapshots yield to a <video> in the same stage,
+//: the card grows, and WebRTC attaches to the producer they kept warm.
+onAction('live-expand', el => {
   const id = el.dataset.id;
+  const s = SESSIONS.get(id);
+  const card = el.closest('[data-live]');
+  if (!s || !card) return;
   const until = COOLDOWN_UNTIL.get(id) || 0;
   if (until > Date.now()) {
     toast(`The camera is still waking up — wait ${Math.ceil((until - Date.now()) / 1000)} s`);
     return;
   }
-  // A new viewer replacing an old one releases the old one's camera, and that
-  // release is a producer drop — so it earns the cooldown like any other stop.
-  for (const sid of [...SESSIONS.keys()]) stopSession(sid);
-  const body = document.getElementById('modalBody');
-  body.innerHTML = `<div class="live-wrap" data-live="${esc(id)}">
-    <h3>Live — ${esc(el.dataset.name || id)}</h3>
-    <div class="live-stage"><video class="live-video" autoplay playsinline muted></video></div>
-    <div class="row" style="margin-top:8px">
-      <button class="act" data-action="live-stop">Stop</button>
-      <button class="mini" data-action="live-mute" hidden>🔊 Unmute</button>
-      <span class="live-status mut">Connecting…</span>
-      <span class="grow"></span>
-      <span class="live-mode mut"></span>
-    </div>
-    <p class="sub">WebRTC through go2rtc, sub-second; when WebRTC is unreachable
-    this falls back to one-frame-per-second snapshots. The device tolerates a
-    single camera connection and needs seconds between opens, so stopping arms
-    a short cooldown.</p>
-  </div>`;
-  document.getElementById('mediaModal').classList.remove('hidden');
-  const session = { id, pc: null, img: null, timer: null, mode: '', fails: 0 };
-  SESSIONS.set(id, session);
-  const video = body.querySelector('video');
-  try {
-    await startWebRTC(session, id, video);
-  } catch (e) {
-    if (SESSIONS.get(id) !== session) return; // closed or replaced mid-connect
-    try {
-      await startSnapshots(session, id, body);
-    } catch (e2) {
-      fail(session, (e2 && e2.message) || String(e2));
-    }
-  }
+  expandCard(s, card);
 });
 
-onAction('live-stop', () => {
-  // No direct teardown here: hiding the modal is the signal, and the observer
-  // below runs the teardown (with the cooldown) for EVERY close path alike.
-  hideModal();
+async function expandCard(s, card) {
+  const id = s.id;
+  clearInterval(s.timer);
+  s.timer = null;
+  card.classList.add('big');
+  const stage = card.querySelector('.live-stage');
+  stage.innerHTML = '<video class="live-video" autoplay playsinline muted></video>';
+  stage.removeAttribute('data-action');
+  stage.removeAttribute('data-id');
+  const col = card.querySelector('[data-action="live-collapse"]');
+  if (col) col.hidden = false;
+  s.mode = '';
+  s.pc = null;
+  setStatus(id, 'Connecting…');
+  setMode(id, '');
+  try {
+    await startWebRTC(s, id, stage.querySelector('video'));
+  } catch (e) {
+    if (SESSIONS.get(id) !== s) return; // collapsed or replaced mid-connect
+    // Full quality failed: keep the big stage, fall back to the snapshots.
+    toSnapshots(s, card, true);
+  }
+}
+
+onAction('live-collapse', el => {
+  const id = el.dataset.id;
+  const s = SESSIONS.get(id);
+  if (s) toSnapshots(s, el.closest('[data-live]'), false);
 });
+
+//: Hand the stage back to the snapshots. Closing the peer is a viewer leaving;
+//: the producer survives the instant the polling resumes, so there is nothing
+//: to cool down — unless the snapshots then fail, which arms it the hard way.
+function toSnapshots(s, card, keepBig) {
+  if (!s || !card) return;
+  if (s.pc) {
+    try {
+      s.pc.ontrack = null;
+      s.pc.onconnectionstatechange = null;
+      s.pc.close();
+    } catch (_) {
+      // close() on an already-closed peer is the only thing this can throw
+    }
+    s.pc = null;
+  }
+  card.classList.toggle('big', !!keepBig);
+  const stage = card.querySelector('.live-stage');
+  stage.innerHTML = '<img class="live-video" alt="live snapshot">';
+  stage.dataset.action = 'live-expand';
+  stage.dataset.id = s.id;
+  s.mode = 'snap';
+  s.img = stage.querySelector('img');
+  s.fails = 0;
+  const col = card.querySelector('[data-action="live-collapse"]');
+  const mute = card.querySelector('[data-action="live-mute"]');
+  if (col) col.hidden = true;
+  if (mute) mute.hidden = true;
+  setStatus(s.id, '');
+  setMode(s.id, '');
+  if (!s.timer) startCardSnapshots(s);
+}
 
 onAction('live-mute', el => {
   const wrap = el.closest('[data-live]');
@@ -286,13 +350,3 @@ onAction('live-mute', el => {
   video.muted = !video.muted;
   el.textContent = video.muted ? '🔊 Unmute' : '🔇 Mute';
 });
-
-// The teardown trigger for every close path this module does not own: ✕ and
-// backdrop both route through media.js's closeModal, which adds `hidden`.
-const modal = document.getElementById('mediaModal');
-if (modal) {
-  new MutationObserver(() => {
-    if (!modal.classList.contains('hidden')) return;
-    for (const sid of [...SESSIONS.keys()]) stopSession(sid);
-  }).observe(modal, { attributes: true, attributeFilter: ['class'] });
-}
