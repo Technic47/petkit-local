@@ -667,7 +667,7 @@ function renderPanelBody(d) {
 
   ${
     !d.actions.length && !controls.length && !sensors.length
-      ? `<div class="card">
+      ? `<div class="card" data-sec="unknown">
     <p class="sub" style="margin:0">This device type (<code>${esc(d.type.toUpperCase())}</code>) isn\'t recognized, so no Home Assistant entities are defined for it. It still connects, appears here, and its traffic is logged — you can send raw commands below.</p></div>`
       : ''
   }
@@ -885,7 +885,7 @@ function renderPanelBody(d) {
 
   ${
     unrouted.length
-      ? `<div class="card" style="border-color:var(--warn)"><h3>Not shown above</h3>
+      ? `<div class="card" data-sec="notshown" style="border-color:var(--warn)"><h3>Not shown above</h3>
     <p class="sub">These entities are published to Home Assistant but this panel has no card for them, which means <code>ENTITY_SECTION</code> in <code>devices.js</code> is missing an entry. Please report it.</p>
     <table class="stbl"><tbody>${unrouted
       .map(

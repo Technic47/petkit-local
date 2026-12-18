@@ -46,6 +46,7 @@ PANEL_LIVE_KEYS = (
     "proxy_mqtt_bridge",
     "proxy_only",
     "capture",
+    "client_mode",
 )
 OVERRIDES_FILENAME = "settings_overrides.json"
 
@@ -282,6 +283,11 @@ class Config:
     # JSONL files under {data_dir}/capture for reverse-engineering / parser tuning.
     # Panel-only (see PANEL_LIVE_KEYS).
     capture: bool = False
+    # Standalone client mode (Setup -> Settings): hides the server-side surface
+    # in the panel. Purely presentational — nothing is disabled, and the device
+    # side never reads it; it lives here so it survives a restart like every
+    # other panel-live key. Panel-only (see PANEL_LIVE_KEYS).
+    client_mode: bool = False
 
     # Proxy mode: forward every device request to the real PetKit cloud and
     # answer with its reply, redacted (`http/redact/`). All panel-only.
@@ -426,6 +432,7 @@ class Config:
             "proxy_mqtt_bridge": self.proxy_mqtt_bridge,
             "proxy_only": self.proxy_only,
             "capture": self.capture,
+            "client_mode": self.client_mode,
             "capture_dir": self.capture_dir,
             "bucket_endpoint": self.bucket_endpoint,
             "data_dir": self.data_dir,

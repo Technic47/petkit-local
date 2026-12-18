@@ -35,7 +35,7 @@ import { connectWS } from './ws.js';
 // Imported for their side effects: each one registers its handlers into the
 // delegation table and binds whatever listeners it owns.
 import './help.js';
-import './nav.js';
+import { applyClientMode } from './nav.js';
 import './commands.js';
 import './schedules.js';
 import './log.js';
@@ -76,6 +76,7 @@ async function checkPageIsCurrent() {
 }
 onAction('reload-panel', () => location.reload());
 
+applyClientMode();
 loadDevices();
 connectWS();
 checkPageIsCurrent();

@@ -2139,3 +2139,30 @@ details.card > summary {
   gap: 8px;
   margin-top: 6px;
 }
+
+/* Standalone client mode: hide, do not disable. Everything the server side
+   owns steps aside; the daily-use surface — devices, timeline, AI/Pets, log,
+   setup — stays. The sections are the dev-sec markers from the panel's
+   collapsible cards, so this costs no render logic. */
+body.simple-mode [data-tab='provision'],
+body.simple-mode [data-tab='capture'],
+body.simple-mode [data-tab='patchers'] {
+  display: none;
+}
+body.simple-mode [data-sec='state'],
+body.simple-mode [data-sec='mediacaps'],
+body.simple-mode [data-sec='debuglog'],
+body.simple-mode [data-sec='ble'],
+body.simple-mode [data-sec='camera'],
+body.simple-mode [data-sec='deferred'],
+body.simple-mode [data-sec='sounds'],
+body.simple-mode [data-sec='diag'],
+body.simple-mode [data-sec='danger'],
+body.simple-mode [data-sec='raw'],
+body.simple-mode [data-sec='notshown'],
+body.simple-mode [data-sec='unknown'] {
+  display: none;
+}
+body.simple-mode [data-sec='info'] [data-k]:not([data-basic]) {
+  display: none;
+}

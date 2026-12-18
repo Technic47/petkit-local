@@ -87,6 +87,7 @@ async function loadSetup() {
     <div class="ctrls">
       <label class="ctrl"><span>Proxy mode<br><span class="mut" style="font-size:11px">forward every device request to the real PetKit cloud and answer with its reply</span></span>${sw('proxy_mode', s.proxy_mode)}</label>
       <label class="ctrl"><span>Traffic capture<br><span class="mut" style="font-size:11px">record HTTP + MQTT to JSONL (see Capture tab)</span></span>${sw('capture', s.capture)}</label>
+      <label class="ctrl"><span>Standalone client mode<br><span class="mut" style="font-size:11px">Hide settings and server features — the panel keeps only the daily-use surface</span></span>${sw('client_mode', s.client_mode)}</label>
     </div>
     ${
       on
@@ -191,6 +192,12 @@ async function saveSetting(key, value) {
     body: JSON.stringify({ [key]: value }),
   });
   toast(r.ok ? 'Saved · ' + key : 'Error: ' + (r.error || 'failed'));
+  // The client-mode switch changes the chrome itself: flip the body class
+  // straight from the answer (it carries the full settings) so the tabs
+  // hide or come back without a reload.
+  if (r.ok && r.settings) {
+    document.body.classList.toggle('simple-mode', !!r.settings.client_mode);
+  }
   loadSetup(); // re-render (guards ungrey, the upstream picker appears, …)
 }
 
