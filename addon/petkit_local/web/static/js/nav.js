@@ -18,7 +18,17 @@ document.querySelectorAll('nav button').forEach(b =>
     });
     b.classList.add('on');
     b.setAttribute('aria-selected', 'true');
-    ['devices', 'timeline', 'pets', 'provision', 'log', 'capture', 'patchers', 'setup'].forEach(t =>
+    [
+      'devices',
+      'timeline',
+      'stats',
+      'pets',
+      'provision',
+      'log',
+      'capture',
+      'patchers',
+      'setup',
+    ].forEach(t =>
       document.getElementById('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab),
     );
     // Devices needs an entry now: refreshes are skipped while the tab is
