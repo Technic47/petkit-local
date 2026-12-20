@@ -2190,3 +2190,93 @@ body.simple-mode [data-sec='unknown'] {
 body.simple-mode [data-sec='info'] [data-k]:not([data-basic]) {
   display: none;
 }
+
+/* ---- Stats tab ---- */
+.stats-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.stats-toolbar select {
+  margin-left: 6px;
+}
+.stats-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.stats-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--mut);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.stats-totals {
+  margin: 4px 0 12px;
+}
+.stats-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px;
+}
+.stat-chart h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.stat-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.stat-svg text {
+  fill: var(--mut);
+  font-size: 10px;
+}
+.stat-svg .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.chart-empty {
+  color: var(--mut);
+  font-size: 13px;
+  padding: 24px 0;
+  text-align: center;
+}
+.stats-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.stats-legend .dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.stats-settings {
+  margin-top: 14px;
+}
+.stats-settings h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.stats-settings label.sub {
+  display: block;
+  margin: 8px 0;
+}
+.stats-settings select {
+  margin-left: 6px;
+}
+body.simple-mode .stats-settings {
+  display: none;
+}

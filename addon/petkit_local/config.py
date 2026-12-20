@@ -47,6 +47,7 @@ PANEL_LIVE_KEYS = (
     "proxy_only",
     "capture",
     "client_mode",
+    "stats_retention",
 )
 OVERRIDES_FILENAME = "settings_overrides.json"
 
@@ -288,6 +289,9 @@ class Config:
     # side never reads it; it lives here so it survives a restart like every
     # other panel-live key. Panel-only (see PANEL_LIVE_KEYS).
     client_mode: bool = False
+    #: Stats-tab storage limit, days as a string ("" = off). Prunes the
+    #: derived stats_daily table only — never the raw event history.
+    stats_retention: str = ""
 
     # Proxy mode: forward every device request to the real PetKit cloud and
     # answer with its reply, redacted (`http/redact/`). All panel-only.
@@ -433,6 +437,7 @@ class Config:
             "proxy_only": self.proxy_only,
             "capture": self.capture,
             "client_mode": self.client_mode,
+            "stats_retention": self.stats_retention,
             "capture_dir": self.capture_dir,
             "bucket_endpoint": self.bucket_endpoint,
             "data_dir": self.data_dir,

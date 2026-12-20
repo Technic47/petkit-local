@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from petkit_local.events import codes
-from petkit_local.events.models import Base, BlockedAttempt, Event, Media, Pet, PetFace
+from petkit_local.events.models import Base, BlockedAttempt, Event, Media, Pet, PetFace, StatsDaily
 from petkit_local.utils.timeutil import local_day_start
 
 log = logging.getLogger(__name__)
@@ -70,6 +70,7 @@ def _writable(model: type[Base]) -> tuple[str, ...]:
 _EVENT_COLUMNS = _writable(Event)
 _MEDIA_COLUMNS = _writable(Media)
 _PET_COLUMNS = _writable(Pet)
+_STATS_COLUMNS = _writable(StatsDaily)
 _BLOCKED_COLUMNS = _writable(BlockedAttempt)
 
 #: What a device will accept before its own "Too many face picture" guard
@@ -686,6 +687,46 @@ class EventStore:
         for e in events:
             e["media"] = media_by_related.get(e.get("related_event") or "", [])
         return events
+
+    # --- stats ------------------------------------------------------------
+
+    async def upsert_stats_day(self, row: dict[str, Any]) -> None:
+        """INSERT or REPLACE one day of per-pet aggregates (`stats_daily`).
+
+        Keyed (day, pet_id); every call refreshes `updated_at`. The Stats tab
+        writes the days it just computed, so a day whose events arrive late
+        (a box that was offline and backfilled) is corrected on the next view.
+        """
+        data = _accepted(row, _STATS_COLUMNS)
+        data["updated_at"] = time.time()
+        async with self._write() as session:
+            existing = await session.scalar(
+                select(StatsDaily)
+                .where(StatsDaily.day == data["day"], StatsDaily.pet_id == data["pet_id"]))
+            if existing is None:
+                session.add(StatsDaily(**data))
+            else:
+                for key, val in data.items():
+                    setattr(existing, key, val)
+            await session.flush()
+
+    async def prune_stats(self, before_day: int) -> int:
+        """Delete `stats_daily` rows for days before `before_day`; returns the count.
+
+        This is the "statistics retention" limit: it prunes the DERIVED table
+        only — the raw event history the Timeline reads is never touched.
+        """
+        async with self._write() as session:
+            result = await session.execute(
+                delete(StatsDaily).where(StatsDaily.day < before_day))
+            await session.flush()
+            return result.rowcount or 0
+
+    async def stats_day_count(self) -> int:
+        """How many rows `stats_daily` holds (the panel's storage readout)."""
+        async with self._read() as session:
+            return await session.scalar(
+                select(func.count()).select_from(StatsDaily)) or 0
 
     # --- pets -------------------------------------------------------------
 

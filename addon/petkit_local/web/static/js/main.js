@@ -17,6 +17,7 @@
 //   ws         the WebSocket that drives every live refresh
 //   capture · setup · patchers · provision   one tab each
 //   timeline   the day view; media  the thumbnails, player and gallery
+//   stats      the Stats tab: per-day, per-pet charts over the event history
 //   live       the Watch-live button on a device card and its modal player
 //   pets       the AI/Pets tab; cropper  the mugshot cropper it opens
 //
@@ -44,6 +45,7 @@ import './setup.js';
 import './patchers.js';
 import './provision.js';
 import './timeline.js';
+import './stats.js';
 import './media.js';
 import './live.js';
 import './pets.js';

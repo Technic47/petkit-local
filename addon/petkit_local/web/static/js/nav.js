@@ -7,6 +7,7 @@ import { loadPatchers } from './patchers.js';
 import { loadSetup } from './setup.js';
 import { loadProvision } from './provision.js';
 import { loadTimeline } from './timeline.js';
+import { loadStats } from './stats.js';
 import { loadPets } from './pets.js';
 
 document.querySelectorAll('nav button').forEach(b =>
@@ -29,6 +30,7 @@ document.querySelectorAll('nav button').forEach(b =>
     if (b.dataset.tab === 'setup') loadSetup();
     if (b.dataset.tab === 'provision') loadProvision();
     if (b.dataset.tab === 'timeline') loadTimeline();
+    if (b.dataset.tab === 'stats') loadStats();
     if (b.dataset.tab === 'pets') loadPets();
   }),
 );
