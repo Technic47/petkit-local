@@ -2236,7 +2236,35 @@ body.simple-mode [data-sec='info'] [data-k]:not([data-basic]) {
 }
 .stat-svg text {
   fill: var(--mut);
-  font-size: 10px;
+  /* REAL pixels: the SVG is drawn 1:1 at the container's measured size (no
+     viewBox scaling), so this is 12px on screen at any chart width — the
+     old 10 viewBox units rendered at ~5px in a grid cell. */
+  font-size: 12px;
+}
+.stat-chart {
+  cursor: pointer;
+}
+.stat-chart.big {
+  grid-column: 1 / -1;
+}
+.stat-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.stat-chart-head h3 {
+  margin: 0;
+}
+.stat-chart-head select {
+  font-size: 12px;
+  max-width: 46%;
+}
+.stat-weight {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
 }
 .stat-svg .grid {
   stroke: var(--line);

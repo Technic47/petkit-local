@@ -4,20 +4,25 @@
 // grouping the Timeline renders (web/api/stats.py), so a chart can never
 // disagree with the day view about what a visit was or who it belonged to.
 // The client only shapes the series and draws them — no chart library, the
-// SVGs below are ~100 lines of string building.
+// SVGs below are string building.
 //
-// Display preferences (window, pet, unit, which charts) are per-browser, like
-// the theme: localStorage, no server round-trip. The ONE server-side setting
-// (the stats storage limit) lives in the settings panel under the charts —
-// hidden in Standalone client mode, where a client should not be tuning the
-// server's storage.
+// Charts are drawn at the container's MEASURED pixel size, 1:1 — no viewBox
+// scaling — so axis text is 12px on screen at ANY chart width, and a chart
+// expanded to full width gets more days on the axis instead of bigger text.
+//
+// Display preferences (window, pet, unit, which charts, per-chart pet) are
+// per-browser, like the theme: localStorage, no server round-trip. The ONE
+// server-side setting (the stats storage limit) lives in the settings panel
+// under the charts — hidden in Standalone client mode, where a client should
+// not be tuning the server's storage.
 import { api, esc, toast } from './core.js';
 import { onAction, onChange } from './delegate.js';
 
 const PREF_DAYS = 'statsDays',
   PREF_CHARTS = 'statsCharts',
   PREF_PET = 'statsPet',
-  PREF_UNIT = 'statsUnit';
+  PREF_UNIT = 'statsUnit',
+  PREF_CHART_PETS = 'statsChartPets';
 
 const CHART_DEFS = [
   ['weight', 'Weight'],
@@ -40,6 +45,21 @@ try {
 CHART_DEFS.forEach(([k]) => {
   if (typeof charts[k] !== 'boolean') charts[k] = true;
 });
+// Per-chart pet filter: 'all', '0' (the unattributed bucket) or a pet id.
+// This is the "show me ONE cat's weight" control — the toolbar's pet filter
+// narrows the whole tab server-side; this narrows a single chart client-side.
+let chartPets = {};
+try {
+  chartPets = JSON.parse(localStorage.getItem(PREF_CHART_PETS) || '{}') || {};
+} catch (e) {
+  chartPets = {};
+}
+CHART_DEFS.forEach(([k]) => {
+  if (typeof chartPets[k] !== 'string') chartPets[k] = 'all';
+});
+// Which chart is expanded to full width. Transient: it is a viewing state,
+// not a preference, so a reload starts with the grid.
+let bigChart = null;
 
 // One colour per pet, stable by id; the unattributed bucket (recognised as
 // nobody — the bulk of a box that has not downloaded enough faces yet) is
@@ -60,6 +80,7 @@ const petColor = pid => (pid == null ? '#8a93a0' : PALETTE[(pid - 1) % PALETTE.l
 const petName = (names, pid) => (pid == null ? 'Unknown' : names[pid] || `Pet ${pid}`);
 
 let DATA = null;
+let _resizeBound = false;
 
 export async function loadStats() {
   const view = document.getElementById('statsView');
@@ -74,19 +95,18 @@ export async function loadStats() {
     view.innerHTML = `<p class="sub">Stats unavailable: ${esc(e.message || e)}</p>`;
     return;
   }
+  bindResize();
   render();
 }
 
-// ---- chart geometry --------------------------------------------------------
+// ---- chart geometry (REAL PIXELS) ------------------------------------------
 
-const W = 720,
-  H = 230,
-  ML = 46,
-  MR = 10,
-  MT = 12,
-  MB = 26;
-const PW = W - ML - MR,
-  PH = H - MT - MB;
+const ML = 52,
+  MR = 14,
+  MT = 14,
+  MB = 30;
+const H_NORMAL = 240,
+  H_BIG = 340;
 
 function niceMax(v) {
   if (v <= 0) return 1;
@@ -99,57 +119,64 @@ function xLabelStep(n) {
   return Math.max(1, Math.ceil(n / 8));
 }
 
-function yGrid(ymin, ymax, yFmt) {
+function yGrid(ymin, ymax, yFmt, w, h) {
+  const pw = w - ML - MR,
+    ph = h - MT - MB;
   let g = '';
   for (let t = 0; t <= 2; t++) {
     const v = ymin + ((ymax - ymin) / 2) * t;
-    const y = MT + PH - (PH * (v - ymin)) / (ymax - ymin || 1);
-    g += `<line class="grid" x1="${ML}" y1="${y.toFixed(1)}" x2="${W - MR}" y2="${y.toFixed(1)}"/>`;
-    g += `<text x="${ML - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end">${esc(yFmt(v))}</text>`;
+    const y = MT + ph - (ph * (v - ymin)) / (ymax - ymin || 1);
+    g += `<line class="grid" x1="${ML}" y1="${y.toFixed(1)}" x2="${w - MR}" y2="${y.toFixed(1)}"/>`;
+    g += `<text x="${ML - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end">${esc(yFmt(v))}</text>`;
   }
   return g;
 }
 
-function xLabels(labels) {
+function xLabels(labels, w, h) {
   const n = labels.length,
-    step = xLabelStep(n);
+    step = xLabelStep(n),
+    pw = w - ML - MR;
   let g = '';
   labels.forEach((lab, i) => {
     if (i % step) return;
-    const x = ML + (PW / n) * (i + 0.5);
-    g += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(lab)}</text>`;
+    const x = ML + (pw / n) * (i + 0.5);
+    g += `<text x="${x.toFixed(1)}" y="${h - 9}" text-anchor="middle">${esc(lab)}</text>`;
   });
   return g;
 }
 
-function barChart(labels, stacks, yFmt) {
+function barChart(labels, stacks, yFmt, w, h) {
   const n = labels.length;
   if (!n) return '';
+  const pw = w - ML - MR,
+    ph = h - MT - MB;
   const totals = labels.map((_, i) => stacks.reduce((s, st) => s + (st.values[i] || 0), 0));
   const ymax = niceMax(Math.max(...totals, 1));
-  const bw = (PW / n) * 0.68;
-  let g = yGrid(0, ymax, yFmt);
+  const bw = (pw / n) * 0.68;
+  let g = yGrid(0, ymax, yFmt, w, h);
   labels.forEach((lab, i) => {
-    const x = ML + (PW / n) * i + (PW / n - bw) / 2;
-    let yCur = MT + PH;
+    const x = ML + (pw / n) * i + (pw / n - bw) / 2;
+    let yCur = MT + ph;
     stacks.forEach(st => {
       const v = st.values[i] || 0;
       if (!v) return;
-      const h = (PH * v) / ymax;
-      yCur -= h;
+      const hh = (ph * v) / ymax;
+      yCur -= hh;
       g +=
-        `<rect x="${x.toFixed(1)}" y="${yCur.toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" fill="${st.color}" rx="1">` +
+        `<rect x="${x.toFixed(1)}" y="${yCur.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" fill="${st.color}" rx="2">` +
         `<title>${esc(lab)} · ${esc(st.name)}: ${v}</title></rect>`;
     });
   });
-  g += xLabels(labels);
-  return `<svg class="stat-svg" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
+  g += xLabels(labels, w, h);
+  return `<svg class="stat-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img">${g}</svg>`;
 }
 
-function lineChart(labels, lines, yFmt) {
+function lineChart(labels, lines, yFmt, w, h) {
   const n = labels.length;
   const vals = lines.flatMap(l => l.points).filter(v => v != null);
   if (!n || !vals.length) return null;
+  const pw = w - ML - MR,
+    ph = h - MT - MB;
   let ymin = Math.min(...vals),
     ymax = Math.max(...vals);
   if (ymax - ymin < 1e-9) {
@@ -163,14 +190,14 @@ function lineChart(labels, lines, yFmt) {
   // Weights and durations never go below zero; do not let the padding imply
   // a negative axis for a chart whose floor is physically zero.
   if (Math.min(...vals) >= 0 && ymin < 0) ymin = 0;
-  const xAt = i => (n === 1 ? ML + PW / 2 : ML + (PW / (n - 1)) * i);
-  const yAt = v => MT + PH - (PH * (v - ymin)) / (ymax - ymin);
-  let g = yGrid(ymin, ymax, yFmt);
+  const xAt = i => (n === 1 ? ML + pw / 2 : ML + (pw / (n - 1)) * i);
+  const yAt = v => MT + ph - (ph * (v - ymin)) / (ymax - ymin);
+  let g = yGrid(ymin, ymax, yFmt, w, h);
   lines.forEach(l => {
     let run = [];
     const flush = () => {
       if (run.length > 1) {
-        g += `<polyline fill="none" stroke="${l.color}" stroke-width="1.8" points="${run.join(' ')}"/>`;
+        g += `<polyline fill="none" stroke="${l.color}" stroke-width="2" points="${run.join(' ')}"/>`;
       }
       run = [];
     };
@@ -181,13 +208,13 @@ function lineChart(labels, lines, yFmt) {
       }
       run.push(`${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`);
       g +=
-        `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="2.6" fill="${l.color}">` +
+        `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.4" fill="${l.color}">` +
         `<title>${esc(labels[i])} · ${esc(l.name)}: ${esc(yFmt(v))}</title></circle>`;
     });
     flush();
   });
-  g += xLabels(labels);
-  return `<svg class="stat-svg" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`;
+  g += xLabels(labels, w, h);
+  return `<svg class="stat-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img">${g}</svg>`;
 }
 
 function legend(items) {
@@ -234,37 +261,58 @@ function shape() {
   return { dayList, labels, petIds, names, get, series };
 }
 
-function chartHtml(key, title, s) {
-  const box = `<div class="card stat-chart"><h3>${esc(title)}</h3><div class="chart-box" data-chart="${key}">`;
-  let inner = '';
-  if (!s) {
-    inner = '<div class="chart-empty">No data in this window.</div>';
-  } else if (key === 'weight') {
-    const lines = s.petIds
+// The pets ONE chart shows: 'all', the unattributed bucket ('0'), or one id.
+function petIdsFor(s, key) {
+  const f = chartPets[key] || 'all';
+  if (f === 'all') return s.petIds;
+  return s.petIds.filter(p => String(p == null ? 0 : p) === f);
+}
+
+function petOptions(sel) {
+  const pets = (DATA && DATA.pets) || [];
+  const opt = (v, lab) =>
+    `<option value="${esc(v)}"${String(sel) === String(v) ? ' selected' : ''}>${esc(lab)}</option>`;
+  return (
+    opt('all', 'All pets') + opt('0', 'Unknown') + pets.map(p => opt(String(p.id), p.name)).join('')
+  );
+}
+
+// One chart's SVG (or empty state) at a measured pixel size.
+function chartSvg(key, s, w, h) {
+  if (!s) return '<div class="chart-empty">No data in this window.</div>';
+  const pids = petIdsFor(s, key);
+  if (key === 'weight') {
+    const lines = pids
       .map(pid => ({
         name: petName(s.names, pid),
         color: petColor(pid),
         points: s.dayList.map(d => {
-          const w = s.get(d, pid, 'weight_last');
-          return w == null ? null : conv(w);
+          const wt = s.get(d, pid, 'weight_last');
+          return wt == null ? null : conv(wt);
         }),
       }))
       .filter(l => l.points.some(v => v != null));
-    const svg = lines.length ? lineChart(s.labels, lines, v => v.toFixed(1)) : null;
-    inner = svg
-      ? svg + legend(lines.map(l => ({ name: l.name, color: l.color })))
-      : '<div class="chart-empty">No weight data yet — weights come from visit events the device reports.</div>';
-  } else if (key === 'visits') {
-    const stacks = s.petIds.map(pid => ({
+    if (!lines.length) {
+      return '<div class="chart-empty">No weight data yet — weights come from visit events the device reports.</div>';
+    }
+    return (
+      lineChart(s.labels, lines, v => v.toFixed(1), w, h) +
+      legend(lines.map(l => ({ name: l.name, color: l.color })))
+    );
+  }
+  if (key === 'visits') {
+    const stacks = pids.map(pid => ({
       name: petName(s.names, pid),
       color: petColor(pid),
       values: s.dayList.map(d => s.get(d, pid, 'visits') || 0),
     }));
-    inner =
-      barChart(s.labels, stacks, v => String(Math.round(v))) +
-      legend(stacks.map(st => ({ name: st.name, color: st.color })));
-  } else if (key === 'duration') {
-    const lines = s.petIds
+    return (
+      barChart(s.labels, stacks, v => String(Math.round(v)), w, h) +
+      legend(stacks.map(st => ({ name: st.name, color: st.color })))
+    );
+  }
+  if (key === 'duration') {
+    const lines = pids
       .map(pid => ({
         name: petName(s.names, pid),
         color: petColor(pid),
@@ -275,38 +323,65 @@ function chartHtml(key, title, s) {
         }),
       }))
       .filter(l => l.points.some(v => v != null));
-    const svg = lines.length ? lineChart(s.labels, lines, v => Math.round(v) + 'm') : null;
-    inner = svg
-      ? svg +
-        '<div class="chart-empty sub" style="text-align:left">Average visit length per day — days without a visit are gaps, not zeros.</div>' +
-        legend(lines.map(l => ({ name: l.name, color: l.color })))
-      : '<div class="chart-empty">No visit durations in this window.</div>';
-  } else if (key === 'alerts') {
+    if (!lines.length) return '<div class="chart-empty">No visit durations in this window.</div>';
+    return (
+      lineChart(s.labels, lines, v => Math.round(v) + 'm', w, h) +
+      '<div class="chart-empty" style="text-align:left;padding:6px 0 0">Average visit length per day — days without a visit are gaps, not zeros.</div>' +
+      legend(lines.map(l => ({ name: l.name, color: l.color })))
+    );
+  }
+  if (key === 'alerts') {
     const dayTotals = f =>
-      s.dayList.map(d => s.petIds.reduce((sum, pid) => sum + (s.get(d, pid, f) || 0), 0));
+      s.dayList.map(d => pids.reduce((sum, pid) => sum + (s.get(d, pid, f) || 0), 0));
     const stacks = [
       { name: 'Health alerts', color: '#e15759', values: dayTotals('alerts') },
       { name: 'Faults', color: '#edc948', values: dayTotals('faults') },
     ];
-    inner =
-      barChart(s.labels, stacks, v => String(Math.round(v))) +
-      legend(stacks.map(st => ({ name: st.name, color: st.color })));
-  } else if (key === 'cleanings') {
+    return (
+      barChart(s.labels, stacks, v => String(Math.round(v)), w, h) +
+      legend(stacks.map(st => ({ name: st.name, color: st.color })))
+    );
+  }
+  if (key === 'cleanings') {
     const stacks = [
       {
         name: 'Cleanings',
         color: '#76b7b2',
         values: s.dayList.map(d =>
-          s.petIds.reduce((sum, pid) => sum + (s.get(d, pid, 'cleanings') || 0), 0),
+          pids.reduce((sum, pid) => sum + (s.get(d, pid, 'cleanings') || 0), 0),
         ),
       },
     ];
-    inner = barChart(s.labels, stacks, v => String(Math.round(v)));
+    return barChart(s.labels, stacks, v => String(Math.round(v)), w, h);
   }
-  return box + inner + '</div></div>';
+  return '';
 }
 
 // ---- rendering -------------------------------------------------------------
+
+function chartCard(key, title) {
+  const big = bigChart === key ? ' big' : '';
+  return `<div class="card stat-chart${big}" data-action="stats-chart-toggle" data-chart="${key}" title="Click to expand / collapse">
+  <div class="stat-chart-head"><h3>${esc(title)}</h3>
+  <select data-change="stats-chart-pet" data-chart="${key}" title="Show one pet in this chart">${petOptions(chartPets[key])}</select></div>
+  <div class="chart-box" data-chart="${key}"></div></div>`;
+}
+
+// Paint every chart box at its CURRENT pixel width — called after render
+// (the boxes exist only then), after an expand/collapse (one box changed
+// size), after a per-chart pet change, and on window resize.
+function paintCharts() {
+  const view = document.getElementById('statsView');
+  if (!view || !DATA) return;
+  const s = shape();
+  view.querySelectorAll('.chart-box').forEach(box => {
+    const card = box.closest('.stat-chart');
+    const big = !!card && card.classList.contains('big');
+    const w = Math.max(280, box.clientWidth || 640);
+    const h = big ? H_BIG : H_NORMAL;
+    box.innerHTML = chartSvg(box.dataset.chart, s, w, h);
+  });
+}
 
 function toolbar() {
   const pets = (DATA && DATA.pets) || [];
@@ -367,21 +442,68 @@ function settingsPanel() {
 function render() {
   const view = document.getElementById('statsView');
   if (!view || !DATA) return;
-  const s = shape();
   let html = toolbar();
   html += `<p class="sub stats-totals">${esc(totalsLine())}</p>`;
   html += '<div class="stats-charts">';
   CHART_DEFS.forEach(([k, lab]) => {
-    if (charts[k]) html += chartHtml(k, lab, s);
+    if (charts[k]) html += chartCard(k, lab);
   });
   html += '</div>';
   html += settingsPanel();
   view.innerHTML = html;
+  paintCharts();
+}
+
+// Re-measure and repaint on resize (debounced), but only while the tab is
+// actually visible — a hidden section measures 0 and would paint fallbacks.
+function bindResize() {
+  if (_resizeBound || typeof window === 'undefined' || !window.addEventListener) return;
+  _resizeBound = true;
+  let t = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(t);
+    t = setTimeout(() => {
+      const sec = document.getElementById('tab-stats');
+      if (DATA && sec && !sec.classList.contains('hidden')) paintCharts();
+    }, 250);
+  });
 }
 
 // ---- controls ---------------------------------------------------------------
 
 onAction('stats-refresh', () => loadStats());
+
+onAction('stats-chart-toggle', (el, ev) => {
+  // A click on the card's own controls (the per-chart pet select) must not
+  // expand the chart.
+  if (ev && ev.target && ev.target.closest && ev.target.closest('select,input,button,a,label'))
+    return;
+  const key = el.dataset.chart;
+  bigChart = bigChart === key ? null : key;
+  document
+    .querySelectorAll('#statsView .stat-chart')
+    .forEach(c => c.classList.toggle('big', c.dataset.chart === bigChart));
+  paintCharts();
+  const card = document.querySelector(`#statsView .stat-chart[data-chart="${key}"]`);
+  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+// The Timeline's "weighed 2.72 kg" is a link into this tab: open Stats with
+// this pet's weight chart expanded to full width. Clicking the nav button is
+// how the tab loads — importing gotoTab would make nav.js and stats.js
+// circular, and the button click is the same path a human takes.
+export function openStatsWeight(petId) {
+  chartPets.weight = petId === '' ? 'all' : String(petId);
+  localStorage.setItem(PREF_CHART_PETS, JSON.stringify(chartPets));
+  // An expanded chart that the toolbar has switched off would open nothing.
+  charts.weight = true;
+  localStorage.setItem(PREF_CHARTS, JSON.stringify(charts));
+  bigChart = 'weight';
+  const btn = document.querySelector('nav button[data-tab="stats"]');
+  if (btn) btn.click();
+}
+
+onAction('stats-weight', el => openStatsWeight(el.dataset.pet || ''));
 
 onChange('stats-days', el => {
   days = parseInt(el.value, 10) || 30;
@@ -398,13 +520,19 @@ onChange('stats-pet', el => {
 onChange('stats-unit', el => {
   unit = el.value === 'lb' ? 'lb' : 'kg';
   localStorage.setItem(PREF_UNIT, unit);
-  render(); // display-only: no refetch needed
+  render(); // the totals line carries the unit too, not just the charts
 });
 
 onChange('stats-chart', el => {
   charts[el.dataset.chart] = !!el.checked;
   localStorage.setItem(PREF_CHARTS, JSON.stringify(charts));
   render();
+});
+
+onChange('stats-chart-pet', el => {
+  chartPets[el.dataset.chart] = el.value;
+  localStorage.setItem(PREF_CHART_PETS, JSON.stringify(chartPets));
+  paintCharts();
 });
 
 onChange('stats-retention', async el => {

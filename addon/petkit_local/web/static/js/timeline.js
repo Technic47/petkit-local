@@ -475,7 +475,15 @@ function sessionCard(s) {
   const facts = [];
   if (s.kind === 'visit') {
     if (s.duration_sec != null) facts.push(`spent <b>${Math.round(s.duration_sec)}s</b>`);
-    if (s.weight != null) facts.push(`weighed <b>${(s.weight / 1000).toFixed(2)} kg</b>`);
+    if (s.weight != null) {
+      // The weight doubles as the door into the Stats tab: clicking it opens
+      // Stats with this pet's weight chart expanded to full width (an
+      // unattributed visit links the chart with no pet filter).
+      const pid = s.pet_id == null ? '' : esc(String(s.pet_id));
+      facts.push(
+        `weighed <b class="stat-weight" data-action="stats-weight" data-pet="${pid}" title="Open weight in Stats">${(s.weight / 1000).toFixed(2)} kg</b>`,
+      );
+    }
   }
   for (const b of s.bits || []) {
     // "waste 42 g" / "litter 40%" / "yowled 12s" — bold from the first digit,
