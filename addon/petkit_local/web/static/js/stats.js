@@ -162,16 +162,14 @@ function barChart(labels, stacks, yFmt, w, h) {
       if (!v) return;
       const hh = (ph * v) / ymax;
       yCur -= hh;
-      g +=
-        `<rect x="${x.toFixed(1)}" y="${yCur.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" fill="${st.color}" rx="2">` +
-        `<title>${esc(lab)} · ${esc(st.name)}: ${v}</title></rect>`;
+      g += `<rect x="${x.toFixed(1)}" y="${yCur.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" fill="${st.color}" rx="2" data-tip="${esc(String(v))}" data-sub="${esc(st.name + ' · ' + lab)}"/>`;
     });
   });
   g += xLabels(labels, w, h);
   return `<svg class="stat-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img">${g}</svg>`;
 }
 
-function lineChart(labels, lines, yFmt, w, h) {
+function lineChart(labels, lines, yFmt, w, h, tipFmt) {
   const n = labels.length;
   const vals = lines.flatMap(l => l.points).filter(v => v != null);
   if (!n || !vals.length) return null;
@@ -207,9 +205,9 @@ function lineChart(labels, lines, yFmt, w, h) {
         return;
       }
       run.push(`${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`);
-      g +=
-        `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.4" fill="${l.color}">` +
-        `<title>${esc(labels[i])} · ${esc(l.name)}: ${esc(yFmt(v))}</title></circle>`;
+      // A transparent 7px stroke + pointer-events="all" makes the 3.4px dot
+      // comfortable to hover without changing how it looks.
+      g += `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.4" fill="${l.color}" stroke="transparent" stroke-width="7" pointer-events="all" data-tip="${esc((tipFmt || yFmt)(v))}" data-sub="${esc(l.name + ' · ' + labels[i])}"/>`;
     });
     flush();
   });
@@ -223,6 +221,53 @@ function legend(items) {
     .map(it => `<span><i class="dot" style="background:${it.color}"></i>${esc(it.name)}</span>`)
     .join('')}</div>`;
 }
+
+// ---- hover tooltip ----------------------------------------------------------
+
+// A custom tooltip instead of the SVG <title>: the native one waits about a
+// second, ignores the theme, and cannot show the series name AND the value on
+// two lines. ONE div for the whole tab, positioned with fixed coordinates so
+// no scroll math enters; hidden on mouseout, on repaint and on scroll (a
+// fixed element would otherwise drift away from its point).
+function hideTip() {
+  const t = document.getElementById('statsTip');
+  if (t) t.style.display = 'none';
+}
+
+function showTip(el) {
+  const main = el.getAttribute('data-tip');
+  if (!main) return;
+  let t = document.getElementById('statsTip');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'statsTip';
+    t.className = 'stats-tip';
+    document.body.appendChild(t);
+  }
+  const sub = el.getAttribute('data-sub') || '';
+  t.innerHTML = `<b>${esc(main)}</b>` + (sub ? `<span class="tip-sub">${esc(sub)}</span>` : '');
+  t.style.display = 'block';
+  const r = el.getBoundingClientRect();
+  const tw = t.offsetWidth,
+    th = t.offsetHeight;
+  let x = r.left + r.width / 2 - tw / 2;
+  let y = r.top - th - 8;
+  const vw = (typeof window !== 'undefined' && window.innerWidth) || 1200;
+  x = Math.max(6, Math.min(x, vw - tw - 6));
+  if (y < 4) y = r.bottom + 8; // clipped at the top edge: flip below the point
+  t.style.left = `${x}px`;
+  t.style.top = `${y}px`;
+}
+
+// Document-level, so repainted charts need no re-binding. Bound at module
+// load; the load-test stub's document swallows the listeners.
+document.addEventListener('mouseover', ev => {
+  const el = ev.target && ev.target.closest ? ev.target.closest('.stat-svg [data-tip]') : null;
+  if (el) showTip(el);
+});
+document.addEventListener('mouseout', ev => {
+  if (ev.target && ev.target.closest && ev.target.closest('.stat-svg')) hideTip();
+});
 
 // ---- data shaping ----------------------------------------------------------
 
@@ -296,8 +341,14 @@ function chartSvg(key, s, w, h) {
       return '<div class="chart-empty">No weight data yet — weights come from visit events the device reports.</div>';
     }
     return (
-      lineChart(s.labels, lines, v => v.toFixed(1), w, h) +
-      legend(lines.map(l => ({ name: l.name, color: l.color })))
+      lineChart(
+        s.labels,
+        lines,
+        v => v.toFixed(1),
+        w,
+        h,
+        v => v.toFixed(1) + ' ' + unit,
+      ) + legend(lines.map(l => ({ name: l.name, color: l.color })))
     );
   }
   if (key === 'visits') {
@@ -325,7 +376,14 @@ function chartSvg(key, s, w, h) {
       .filter(l => l.points.some(v => v != null));
     if (!lines.length) return '<div class="chart-empty">No visit durations in this window.</div>';
     return (
-      lineChart(s.labels, lines, v => Math.round(v) + 'm', w, h) +
+      lineChart(
+        s.labels,
+        lines,
+        v => Math.round(v) + 'm',
+        w,
+        h,
+        v => Math.round(v) + ' min',
+      ) +
       '<div class="chart-empty" style="text-align:left;padding:6px 0 0">Average visit length per day — days without a visit are gaps, not zeros.</div>' +
       legend(lines.map(l => ({ name: l.name, color: l.color })))
     );
@@ -371,6 +429,7 @@ function chartCard(key, title) {
 // (the boxes exist only then), after an expand/collapse (one box changed
 // size), after a per-chart pet change, and on window resize.
 function paintCharts() {
+  hideTip(); // the point under the cursor is about to be repainted
   const view = document.getElementById('statsView');
   if (!view || !DATA) return;
   const s = shape();
@@ -460,6 +519,7 @@ function bindResize() {
   if (_resizeBound || typeof window === 'undefined' || !window.addEventListener) return;
   _resizeBound = true;
   let t = null;
+  window.addEventListener('scroll', hideTip, true);
   window.addEventListener('resize', () => {
     clearTimeout(t);
     t = setTimeout(() => {

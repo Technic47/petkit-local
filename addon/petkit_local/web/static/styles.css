@@ -2308,3 +2308,23 @@ body.simple-mode [data-sec='info'] [data-k]:not([data-basic]) {
 body.simple-mode .stats-settings {
   display: none;
 }
+.stats-tip {
+  position: fixed;
+  z-index: 60;
+  display: none;
+  background: var(--card2);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+.stats-tip .tip-sub {
+  display: block;
+  color: var(--mut);
+  font-size: 11px;
+}
