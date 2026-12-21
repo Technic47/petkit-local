@@ -1,6 +1,7 @@
 import { BASE, api, esc } from './core.js';
 import { onAction, onChange } from './delegate.js';
 import { mediaThumbs, observeLazyVideos, _has } from './media.js';
+import { t, tPlural } from './i18n.js';
 
 // ---------------- Timeline ----------------
 let TL_DATE = null,
@@ -133,7 +134,10 @@ function reconcile(container, items) {
 // to no filter at all — visible under "All" and unreachable from anywhere else.
 const TL_FILTERS = [
   ['all', 'All'],
-  ['pet', 'Pet'],
+  // 'Sightings', not 'Pet': the dictionary already maps 'Pet' to the noun
+  // (Питомец — the Stats toolbar), and this chip filters pet-APPEARED
+  // episodes, not pets. Same concept the Stats totals line calls sightings.
+  ['pet', 'Sightings'],
   ['toileting', 'Toileting'],
   ['feeding', 'Feeding'],
   ['drinking', 'Drinking'],
@@ -157,7 +161,7 @@ function controlsHtml(ds, pets, counts) {
       <input type="date" id="tlDate" value="${esc(TL_DATE)}" data-change="tl-date" style="width:auto">
       <button class="ghost act" id="tlNext" data-action="tl-shift" data-n="1">▸</button>
       <select id="tlDevice" data-change="tl-device" style="width:auto">
-        <option value="">All devices</option>
+        <option value="">${esc(t('All devices'))}</option>
         ${ds.map(d => `<option value="${esc(d.id)}">${esc(d.name)} #${esc(d.id)}</option>`).join('')}
       </select>
       <span class="grow"></span>
@@ -165,8 +169,8 @@ function controlsHtml(ds, pets, counts) {
     ${
       pets.length
         ? `<div class="row tl-filterbar" style="align-items:center">
-      <div class="chips" role="group" aria-label="Filter by pet">
-        <button class="chip-btn" data-action="tl-pet" data-k="">All pets</button>
+      <div class="chips" role="group" aria-label="${esc(t('Filter by pet'))}">
+        <button class="chip-btn" data-action="tl-pet" data-k="">${esc(t('All pets'))}</button>
         ${pets.map(petChip).join('')}
       </div>
       <span class="grow"></span>
@@ -178,12 +182,12 @@ function controlsHtml(ds, pets, counts) {
         ${visibleFilters(counts)
           .map(
             ([k, label]) =>
-              `<button class="chip-btn" data-action="tl-filter" data-k="${k}">${esc(label)}<span class="chip-n"></span></button>`,
+              `<button class="chip-btn" data-action="tl-filter" data-k="${k}">${esc(t(label))}<span class="chip-n"></span></button>`,
           )
           .join('')}
       </div>
       <span class="grow"></span>
-      <label class="mut tl-dbgtog"><input type="checkbox" data-change="tl-debug"> Debug info</label>
+      <label class="mut tl-dbgtog"><input type="checkbox" data-change="tl-debug"> ${esc(t('Debug info'))}</label>
     </div>
   </div>`;
 }
@@ -262,7 +266,7 @@ async function loadTimeline() {
     : [
         {
           key: 'empty',
-          html: '<div class="card"><p class="mut">No activity on this day.</p></div>',
+          html: `<div class="card"><p class="mut">${esc(t('No activity on this day.'))}</p></div>`,
         },
       ];
   reconcile(list, items);
@@ -355,7 +359,7 @@ function tlRow(ts, titleHtml, media, anchor, id) {
   const dbg = TL_DEBUG && id != null;
   return `<div class="tl-row${anchor ? ' anchor' : ''}">
     <div class="tl-t">${hhmmss(ts)}</div>
-    <div>${titleHtml}${dbg ? ` <button class="tl-dbgbtn" data-action="tl-dbg" data-id="${esc(id)}" title="Show what the device actually reported">i</button>` : ''}${media && _has(media) ? `<div class="tl-media">${mediaThumbs(media)}</div>` : ''}</div>
+    <div>${titleHtml}${dbg ? ` <button class="tl-dbgbtn" data-action="tl-dbg" data-id="${esc(id)}" title="${esc(t('Show what the device actually reported'))}">i</button>` : ''}${media && _has(media) ? `<div class="tl-media">${mediaThumbs(media)}</div>` : ''}</div>
   </div>${dbg ? `<div class="tl-dbg" data-dbg="${esc(id)}">${TL_DBG_OPEN.has(id) ? dbgBody(TL_DBG_CACHE.get(id)) : ''}</div>` : ''}`;
 }
 
@@ -372,7 +376,7 @@ async function toggleDebug(id) {
     box.innerHTML = dbgBody(TL_DBG_CACHE.get(id));
     return;
   }
-  box.innerHTML = '<p class="mut">loading…</p>';
+  box.innerHTML = `<p class="mut">${esc(t('Loading…'))}</p>`;
   const d = await api('timeline/' + id);
   TL_DBG_CACHE.set(id, d);
   // The whole view may have been re-rendered while the request was in flight,
@@ -402,7 +406,7 @@ function fieldText(f) {
 }
 
 function dbgBody(d) {
-  if (!d) return '<p class="mut">loading…</p>';
+  if (!d) return `<p class="mut">${esc(t('Loading…'))}</p>`;
   if (d.error) return `<p class="mut">${esc(d.error)}</p>`;
   const e = d.event || {},
     c = d.code;
@@ -437,32 +441,34 @@ function dbgBody(d) {
     ['Match score', e.score],
   ]
     .filter(([, v]) => v !== null && v !== undefined && v !== '')
-    .map(([k, v]) => `<tr><td>${esc(k)}</td><td colspan="3"><code>${esc(v)}</code></td></tr>`)
+    .map(([k, v]) => `<tr><td>${esc(t(k))}</td><td colspan="3"><code>${esc(v)}</code></td></tr>`)
     .join('');
 
   const codeBlock = c
     ? `<table class="tl-dbgt">
-      <tr><td>Means</td><td colspan="2"><b>${esc(c.label)}</b></td><td>${dbgGrade(c.grade)}</td></tr>
-      ${c.firmware ? `<tr><td>Firmware</td><td colspan="3"><code>${esc(c.firmware)}</code></td></tr>` : ''}
+      <tr><td>${esc(t('Means'))}</td><td colspan="2"><b>${esc(c.label)}</b></td><td>${dbgGrade(c.grade)}</td></tr>
+      ${c.firmware ? `<tr><td>${esc(t('Firmware'))}</td><td colspan="3"><code>${esc(c.firmware)}</code></td></tr>` : ''}
       ${c.note ? `<tr class="tl-note"><td></td><td colspan="3" class="mut">${esc(c.note)}</td></tr>` : ''}
     </table>`
-    : '<p class="mut">This code is in no table yet — it will read as a bare "Event N".</p>';
+    : `<p class="mut">${esc(t('This code is in no table yet — it will read as a bare "Event N".'))}</p>`;
 
   return `<div class="tl-dbgin">
-    <h4>What this code means</h4>${codeBlock}
-    <h4>Decoded payload</h4>${
+    <h4>${esc(t('What this code means'))}</h4>${codeBlock}
+    <h4>${esc(t('Decoded payload'))}</h4>${
       decoded
         ? `<table class="tl-dbgt">${decoded}</table>`
-        : '<p class="mut">The device sent no content.</p>'
+        : `<p class="mut">${esc(t('The device sent no content.'))}</p>`
     }
-    <h4>Event record</h4><table class="tl-dbgt">${meta}</table>
-    <details class="adv"><summary>Raw content JSON</summary><pre>${esc(JSON.stringify(d.content || {}, null, 2))}</pre></details>
-    <details class="adv"><summary>Raw state snapshot</summary><pre>${esc(JSON.stringify(d.state || {}, null, 2))}</pre></details>
+    <h4>${esc(t('Event record'))}</h4><table class="tl-dbgt">${meta}</table>
+    <details class="adv"><summary>${esc(t('Raw content JSON'))}</summary><pre>${esc(JSON.stringify(d.content || {}, null, 2))}</pre></details>
+    <details class="adv"><summary>${esc(t('Raw state snapshot'))}</summary><pre>${esc(JSON.stringify(d.state || {}, null, 2))}</pre></details>
   </div>`;
 }
 
 function sessionCard(s) {
-  const tag = KIND_TAG[s.event_kind] || (s.event_kind || 'event').replace(/_/g, ' ');
+  // The kind pill is a CLIENT-side word for the event kind; an unknown kind
+  // passes through t() unchanged (the dictionary miss IS the fallback).
+  const tag = t(KIND_TAG[s.event_kind] || (s.event_kind || 'event').replace(/_/g, ' '));
   const cls = KIND_CLASS[s.event_kind] || '';
   // Every fact about the episode reads the same way: "label <b>value</b>",
   // separated by · and kept unbreakable — the line used to wrap between "2.07"
@@ -474,14 +480,16 @@ function sessionCard(s) {
   // this visit was. Anything less certain than these stays behind Debug.
   const facts = [];
   if (s.kind === 'visit') {
-    if (s.duration_sec != null) facts.push(`spent <b>${Math.round(s.duration_sec)}s</b>`);
+    if (s.duration_sec != null) {
+      facts.push(`${t('spent')} <b>${Math.round(s.duration_sec)} ${t('s')}</b>`);
+    }
     if (s.weight != null) {
       // The weight doubles as the door into the Stats tab: clicking it opens
       // Stats with this pet's weight chart expanded to full width (an
       // unattributed visit links the chart with no pet filter).
       const pid = s.pet_id == null ? '' : esc(String(s.pet_id));
       facts.push(
-        `weighed <b class="stat-weight" data-action="stats-weight" data-pet="${pid}" title="Open weight in Stats">${(s.weight / 1000).toFixed(2)} kg</b>`,
+        `${t('weighed')} <b class="stat-weight" data-action="stats-weight" data-pet="${pid}" title="${esc(t('Open weight in Stats'))}">${(s.weight / 1000).toFixed(2)} kg</b>`,
       );
     }
   }
@@ -496,7 +504,7 @@ function sessionCard(s) {
 
   let title;
   if (s.kind === 'visit') {
-    title = factsHtml || '<span class="mut">toilet visit</span>';
+    title = factsHtml || `<span class="mut">${esc(t('toilet visit'))}</span>`;
   } else {
     title =
       `<span class="mut">${esc(s.label || tag)}</span>` + (factsHtml ? ' · ' + factsHtml : '');
@@ -515,7 +523,7 @@ function sessionCard(s) {
     ${TL_MULTIDEV ? `<span class="tl-dev">${esc(s.device_name || '')}</span>` : ''}
     ${tlRow(s.display_ts ?? s.ts, head, s.media, true, s.id)}
     ${primary.map(e => tlRow(e.ts, esc(e.label || e.event_type || ''), e.media, false, e.id)).join('')}
-    ${detail.length ? `<details class="tl-more"><summary>show ${detail.length} more step${detail.length > 1 ? 's' : ''}</summary>${detail.map(e => tlRow(e.ts, esc(e.label || e.event_type || ''), e.media, false, e.id)).join('')}</details>` : ''}
+    ${detail.length ? `<details class="tl-more"><summary>${esc(tPlural(detail.length, { en: ['show {n} more step', 'show {n} more steps'], ru: ['показать ещё {n} шаг', 'показать ещё {n} шага', 'показать ещё {n} шагов'] }))}</summary>${detail.map(e => tlRow(e.ts, esc(e.label || e.event_type || ''), e.media, false, e.id)).join('')}</details>` : ''}
   </div>`;
 }
 
