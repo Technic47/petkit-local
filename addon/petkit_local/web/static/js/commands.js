@@ -1,6 +1,7 @@
 import { api, esc, toast } from './core.js';
 import { onAction } from './delegate.js';
 import { loadDevices, scheduleRefresh, scheduleDetail } from './devices.js';
+import { t } from './i18n.js';
 
 //: Controls are buttons (see controlRow in entities.js): a switch toggles in
 //: place and turns green; number/time/select open this picker. It lives on
@@ -40,15 +41,15 @@ onAction('ctrl-pick', el => {
               `<button class="ctrl-opt" data-action="ctrl-choose" data-val="${esc(o)}">${esc(o)}</button>`,
           )
           .join('')
-      : '<span class="mut">No options</span>';
+      : `<span class="mut">${esc(t('No options'))}</span>`;
   } else if (el.dataset.component === 'time') {
     pop.innerHTML =
       `<input type="time" class="ctrl-in" step="60" value="${esc(el.dataset.value)}">` +
-      '<button class="mini" data-action="ctrl-apply">OK</button>';
+      `<button class="mini" data-action="ctrl-apply">${esc(t('OK'))}</button>`;
   } else {
     pop.innerHTML =
       `<input type="number" class="ctrl-in" value="${esc(el.dataset.value)}" min="${esc(el.dataset.min)}" max="${esc(el.dataset.max)}" step="${esc(el.dataset.step)}">` +
-      '<button class="mini" data-action="ctrl-apply">OK</button>';
+      `<button class="mini" data-action="ctrl-apply">${esc(t('OK'))}</button>`;
   }
   document.body.appendChild(pop);
   const r = el.getBoundingClientRect();
@@ -78,7 +79,7 @@ onAction('ctrl-apply', () => {
   if (component === 'time') {
     // Sent verbatim. The server parses it, and it is the only place that
     // decides what a valid time is — the browser's picker is not the authority.
-    if (!input.value) return toast('Pick a time first');
+    if (!input.value) return toast(t('Pick a time first'));
   } else {
     const v = Number(input.value);
     const min = Number(input.min),
@@ -86,9 +87,9 @@ onAction('ctrl-apply', () => {
     // Out of range is refused rather than clamped: a silently different number
     // is worse than being told no — and the server refuses it too, since the
     // panel is not the only way in.
-    if (input.value === '' || Number.isNaN(v)) return toast('Enter a number');
+    if (input.value === '' || Number.isNaN(v)) return toast(t('Enter a number'));
     if (input.min !== '' && input.max !== '' && (v < min || v > max))
-      return toast(`Must be between ${min} and ${max}`);
+      return toast(t('Must be between {min} and {max}', { min, max }));
   }
   setEntity(Number(id), key, input.value, null, kind);
   closePicker();
@@ -107,13 +108,13 @@ onAction('send-action', el =>
   ),
 );
 async function sendAction(el, id, action, destructive, name) {
-  if (destructive && !confirm('Send "' + name + '" to the device?')) return;
+  if (destructive && !confirm(t('Send "{name}" to the device?', { name }))) return;
   post(id, { action }, r => {
     const msg = r.ok
       ? r.delivered === 'mqtt'
-        ? 'Sent over MQTT'
-        : 'Queued — delivers on next heartbeat (~10s)'
-      : 'Error: ' + r.error;
+        ? t('Sent over MQTT')
+        : t('Queued — delivers on next heartbeat (~10s)')
+      : `${t('Error')}: ${r.error}`;
     // Found by walking up from the button that was pressed, not by a global id:
     // with a panel per device those ids would collide, and every device's
     // result would land in the first panel's slot.
@@ -132,13 +133,13 @@ async function setEntity(id, key, value, onAccepted, kind) {
       toast(
         r.ok
           ? r.delivered === 'mqtt'
-            ? 'Updated (MQTT)'
+            ? t('Updated (MQTT)')
             : r.delivered === 'local'
-              ? 'Saved'
+              ? t('Saved')
               : r.delivered === 'ble'
-                ? 'Sent over Bluetooth'
-                : 'Queued for heartbeat'
-          : 'Error: ' + r.error,
+                ? t('Sent over Bluetooth')
+                : t('Queued for heartbeat')
+          : `${t('Error')}: ${r.error}`,
       );
     },
     kind,
@@ -160,9 +161,11 @@ async function sendRaw(el, id) {
   try {
     b = JSON.parse(ta.value);
   } catch (e) {
-    return toast('Invalid JSON');
+    return toast(t('Invalid JSON'));
   }
-  post(id, b, r => toast(r.ok ? 'Sent via ' + r.delivered : 'Error: ' + r.error));
+  post(id, b, r =>
+    toast(r.ok ? t('Sent via {via}', { via: r.delivered }) : `${t('Error')}: ${r.error}`),
+  );
 }
 async function post(id, body, cb, kind) {
   // A BLE accessory has its own route: it is reachable only while its parent
@@ -176,7 +179,7 @@ async function post(id, body, cb, kind) {
   });
   if (cb) cb(r);
   if (kind === 'ble') {
-    if (r && r.error) toast('Error: ' + r.error);
+    if (r && r.error) toast(`${t('Error')}: ${r.error}`);
     loadDevices();
     return;
   }

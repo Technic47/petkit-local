@@ -4,6 +4,9 @@ import { help } from './help.js';
 import { DEV_DETAIL, devPanel, ENTITY_SECTION, scheduleDetail, secOpen } from './devices.js';
 import { setEntity } from './commands.js';
 import { controlRow } from './entities.js';
+// `t` is taken here by the schedule-target parameter in many scopes, so the
+// i18n helper is imported under an alias.
+import { t as tr } from './i18n.js';
 
 onAction('save-schedule', el => {
   const box = el.closest('.sched');
@@ -12,7 +15,7 @@ onAction('save-schedule', el => {
   try {
     JSON.parse(ta.value);
   } catch (e) {
-    return toast('Invalid JSON — not sent');
+    return toast(tr('Invalid JSON — not sent'));
   }
   setEntity(Number(el.dataset.id), el.dataset.key, ta.value);
 });
@@ -45,8 +48,7 @@ const isAllDay = pair => pair[0] === 0 && pair[1] === DAY_END;
 // The same sentence for every empty schedule. "Not set" on its own reads as a
 // gap somebody forgot to fill; the second half is the part that matters — this
 // app sets nothing for you, and unset means unrestricted, not broken.
-const SCHED_EMPTY =
-  '<p class="sub">Not set — nothing here restricts the device. Add a period to change that.</p>';
+const SCHED_EMPTY = `<p class="sub">${tr('Not set — nothing here restricts the device. Add a period to change that.')}</p>`;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const minToClock = m => {
@@ -106,16 +108,16 @@ function rangeRow(id, target, pair, idx, path) {
   const allDay = isAllDay(pair);
   const dat = ` data-id="${esc(id)}" data-target="${esc(target)}" data-idx="${esc(idx)}" data-path="${esc(path ?? '')}"`;
   const times = allDay
-    ? '<span class="sched-allday">All day</span>'
+    ? '<span class="sched-allday">' + esc(tr('All day')) + '</span>'
     : `<input type="time" value="${esc(minToClock(from))}" data-change="sched-from"${dat}>
        <span class="sched-arrow">→</span>
        <input type="time" value="${esc(minToClock(to))}" data-change="sched-to"${dat}>
-       ${to < from ? '<span class="mut sched-note">next day</span>' : ''}`;
+       ${to < from ? '<span class="mut sched-note">' + esc(tr('next day')) + '</span>' : ''}`;
   return `<div class="sched-row">
     <span class="sched-vals">${times}</span>
     <span class="sched-acts">
-      <button class="link" data-action="sched-toggle-allday"${dat}>${allDay ? 'Pick times' : 'All day'}</button>
-      <button class="link danger" data-action="sched-drop-range"${dat} title="Remove this period" aria-label="Remove this period">✕</button>
+      <button class="link" data-action="sched-toggle-allday"${dat}>${allDay ? esc(tr('Pick times')) : esc(tr('All day'))}</button>
+      <button class="link danger" data-action="sched-drop-range"${dat} title="${esc(tr('Remove this period'))}" aria-label="${esc(tr('Remove this period'))}">✕</button>
     </span>
   </div>`;
 }
@@ -138,27 +140,27 @@ function renderRangesEditor(id, t, value) {
     ? value.map((pair, i) => rangeRow(id, t.target, pair, i)).join('')
     : SCHED_EMPTY;
   return `${rows}
-    <button class="link" data-action="sched-add-range" data-id="${esc(id)}" data-target="${esc(t.target)}">+ Add period</button>`;
+    <button class="link" data-action="sched-add-range" data-id="${esc(id)}" data-target="${esc(t.target)}">+ ${esc(tr('Add period'))}</button>`;
 }
 
 function renderWeeklyEditor(id, t, value) {
   const dat = ` data-id="${esc(id)}" data-target="${esc(t.target)}"`;
-  const add = `<button class="link"${dat} data-action="sched-add-weekly">+ Add entry</button>`;
+  const add = `<button class="link"${dat} data-action="sched-add-weekly">+ ${esc(tr('Add entry'))}</button>`;
   if (!value.length) return `${SCHED_EMPTY}${add}`;
   return `${value
     .map(
       (entry, i) => `<div class="sched-entry">
       <div class="sched-row">
         <span class="sched-vals">
-          <label class="sw-inline"><input type="checkbox" ${entry.enable ? 'checked' : ''} data-change="sched-enable"${dat} data-idx="${esc(i)}"><span>Enabled</span></label>
+          <label class="sw-inline"><input type="checkbox" ${entry.enable ? 'checked' : ''} data-change="sched-enable"${dat} data-idx="${esc(i)}"><span>${esc(tr('Enabled'))}</span></label>
           ${weekdayBar(id, t.target, entry.rpt, i)}
         </span>
         <span class="sched-acts">
-          <button class="link danger"${dat} data-idx="${esc(i)}" data-action="sched-drop-weekly" title="Remove this entry" aria-label="Remove this entry">✕</button>
+          <button class="link danger"${dat} data-idx="${esc(i)}" data-action="sched-drop-weekly" title="${esc(tr('Remove this entry'))}" aria-label="${esc(tr('Remove this entry'))}">✕</button>
         </span>
       </div>
       ${(entry.time || []).map((pair, j) => rangeRow(id, t.target, pair, j, String(i))).join('')}
-      <button class="link"${dat} data-path="${esc(i)}" data-action="sched-add-range">+ Add period</button>
+      <button class="link"${dat} data-path="${esc(i)}" data-action="sched-add-range">+ ${esc(tr('Add period'))}</button>
     </div>`,
     )
     .join('')}
@@ -172,9 +174,9 @@ function renderWeeklyEditor(id, t, value) {
 function renderFeedEditor(id, t, value) {
   const groups = Array.isArray(value.schedule) ? value.schedule : [];
   const dat = ` data-id="${esc(id)}" data-target="${esc(t.target)}"`;
-  const add = `<button class="link"${dat} data-action="sched-add-feed-group">+ Add days</button>`;
+  const add = `<button class="link"${dat} data-action="sched-add-feed-group">+ ${esc(tr('Add days'))}</button>`;
   if (!groups.length)
-    return `<p class="sub">No meals set — the feeder dispenses only when you press Feed.</p>${add}`;
+    return `<p class="sub">${esc(tr('No meals set — the feeder dispenses only when you press Feed.'))}</p>${add}`;
 
   return `${groups
     .map(
@@ -182,7 +184,7 @@ function renderFeedEditor(id, t, value) {
       <div class="sched-row">
         <span class="sched-vals">${weekdayBar(id, t.target, group.re, gi)}</span>
         <span class="sched-acts">
-          <button class="link danger"${dat} data-idx="${esc(gi)}" data-action="sched-drop-feed-group" title="Remove these days" aria-label="Remove these days">✕</button>
+          <button class="link danger"${dat} data-idx="${esc(gi)}" data-action="sched-drop-feed-group" title="${esc(tr('Remove these days'))}" aria-label="${esc(tr('Remove these days'))}">✕</button>
         </span>
       </div>
       ${
@@ -192,24 +194,24 @@ function renderFeedEditor(id, t, value) {
                 (meal, mi) => `<div class="sched-row">
         <span class="sched-vals">
           <input type="time" value="${esc(secToClock(meal.t))}" data-change="sched-meal-time"${dat} data-path="${esc(gi)}" data-idx="${esc(mi)}">
-          <label class="sw-inline"><span>${t.dual ? 'Hopper 1' : 'Portions'}</span>
+          <label class="sw-inline"><span>${t.dual ? esc(tr('Hopper 1')) : esc(tr('Portions'))}</span>
             <input type="number" class="sched-portion" min="0" max="255" step="1" value="${esc(meal.a1 ?? 0)}" data-change="sched-meal-a1"${dat} data-path="${esc(gi)}" data-idx="${esc(mi)}"></label>
           ${
             t.dual
-              ? `<label class="sw-inline"><span>Hopper 2</span>
+              ? `<label class="sw-inline"><span>${esc(tr('Hopper 2'))}</span>
             <input type="number" class="sched-portion" min="0" max="255" step="1" value="${esc(meal.a2 ?? 0)}" data-change="sched-meal-a2"${dat} data-path="${esc(gi)}" data-idx="${esc(mi)}"></label>`
               : ''
           }
         </span>
         <span class="sched-acts">
-          <button class="link danger"${dat} data-path="${esc(gi)}" data-idx="${esc(mi)}" data-action="sched-drop-meal" title="Remove this meal" aria-label="Remove this meal">✕</button>
+          <button class="link danger"${dat} data-path="${esc(gi)}" data-idx="${esc(mi)}" data-action="sched-drop-meal" title="${esc(tr('Remove this meal'))}" aria-label="${esc(tr('Remove this meal'))}">✕</button>
         </span>
       </div>`,
               )
               .join('')
-          : '<p class="sub">No meals on these days.</p>'
+          : `<p class="sub">${esc(tr('No meals on these days.'))}</p>`
       }
-      <button class="link"${dat} data-path="${esc(gi)}" data-action="sched-add-meal">+ Add meal</button>
+      <button class="link"${dat} data-path="${esc(gi)}" data-action="sched-add-meal">+ ${esc(tr('Add meal'))}</button>
     </div>`,
     )
     .join('')}
@@ -237,7 +239,7 @@ function renderPointsEditor(id, t, value) {
           section.type === null ? !known.has(entry.type) : entry.type === section.type,
         );
       const dat = ` data-id="${esc(id)}" data-target="${esc(t.target)}"`;
-      return `<div class="sched-entry"><div class="sched-sub">${esc(section.name)}</div>
+      return `<div class="sched-entry"><div class="sched-sub">${esc(tr(section.name))}</div>
       ${
         rows.length
           ? rows
@@ -246,17 +248,17 @@ function renderPointsEditor(id, t, value) {
         <span class="sched-vals">
           <input type="time" value="${esc(minToClock(entry.time))}" data-change="sched-point-time"${dat} data-idx="${esc(i)}">
           ${weekdayBar(id, t.target, entry.repeats, i)}
-          ${section.type === null ? `<span class="mut sched-note">type ${esc(entry.type)}</span>` : ''}
+          ${section.type === null ? `<span class="mut sched-note">${esc(tr('type'))} ${esc(entry.type)}</span>` : ''}
         </span>
         <span class="sched-acts">
-          <button class="link danger" data-action="sched-drop-point"${dat} data-idx="${esc(i)}" title="Remove this time" aria-label="Remove this time">✕</button>
+          <button class="link danger" data-action="sched-drop-point"${dat} data-idx="${esc(i)}" title="${esc(tr('Remove this time'))}" aria-label="${esc(tr('Remove this time'))}">✕</button>
         </span>
       </div>`,
               )
               .join('')
-          : '<p class="sub">No times set.</p>'
+          : `<p class="sub">${esc(tr('No times set.'))}</p>`
       }
-      ${section.type === null ? '' : `<button class="link" data-action="sched-add-point"${dat} data-type="${esc(section.type)}">+ Add time</button>`}
+      ${section.type === null ? '' : `<button class="link" data-action="sched-add-point"${dat} data-type="${esc(section.type)}">+ ${esc(tr('Add time'))}</button>`}
     </div>`;
     })
     .join('');
@@ -289,34 +291,35 @@ function renderSchedules(d, sectionEntities) {
       <div class="sched-head"><span class="sched-name">${esc(t.name)}</span>
         ${
           dirty
-            ? `<span class="sched-actions"><button class="act"${dat} data-action="sched-save">Save</button>
-               <button class="link"${dat} data-action="sched-revert">Discard</button></span>`
+            ? `<span class="sched-actions"><button class="act"${dat} data-action="sched-save">${esc(tr('Save'))}</button>
+               <button class="link"${dat} data-action="sched-revert">${esc(tr('Discard'))}</button></span>`
             : ''
         }</div>
       ${body}</div>`;
     })
     .join('');
 
-  return `<details class="card sched-card" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="schedules"${secOpen(d.id, 'schedules', false) ? ' open' : ''}><summary>Schedules${help(
-    'The device runs these on its own clock — this app answers when it asks. Times are local, and nothing is set for you: a schedule you have not filled in is empty, and the device is simply not restricted. A period that ends before it starts runs through midnight, which is normal and is how PetKit’s own app writes quiet hours.',
+  return `<details class="card sched-card" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="schedules"${secOpen(d.id, 'schedules', false) ? ' open' : ''}><summary>${esc(tr('Schedules'))}${help(
+    tr(
+      'The device runs these on its own clock — this app answers when it asks. Times are local, and nothing is set for you: a schedule you have not filled in is empty, and the device is simply not restricted. A period that ends before it starts runs through midnight, which is normal and is how PetKit’s own app writes quiet hours.',
+    ),
   )}</summary>
     ${
       times.length
         ? `<div class="ctrl-grid">${times.map(e => controlRow(d.id, e)).join('')}</div>
-    <p class="sub">Those two are a single time of day. The periods below are RANGES — a start and an end — which is why they look different.</p>`
+    <p class="sub">${esc(tr('Those two are a single time of day. The periods below are RANGES — a start and an end — which is why they look different.'))}</p>`
         : ''
     }
     <div class="sched-grid">${editors}</div>
     ${
       texts.length
-        ? `<details class="sched-raw"><summary>Raw JSON</summary>
-      <p class="sub">What the device is actually served. Also the only way to edit a shape the
-        editor above does not know — nothing here rewrites a field it does not understand.</p>
+        ? `<details class="sched-raw"><summary>${esc(tr('Raw JSON'))}</summary>
+      <p class="sub">${esc(tr('What the device is actually served. Also the only way to edit a shape the editor above does not know — nothing here rewrites a field it does not understand.'))}</p>
       ${texts
         .map(
           e => `<div class="sched"><div class="sched-head"><span class="sched-name">${esc(e.name)}</span></div>
         <textarea class="sched-json" rows="4" data-id="${esc(d.id)}" data-key="${esc(e.key)}">${esc(typeof e.value === 'string' ? e.value : JSON.stringify(e.value ?? '', null, 2))}</textarea>
-        <button class="ghost act" data-action="save-schedule" data-id="${esc(d.id)}" data-key="${esc(e.key)}">Save ${esc(e.name)}</button></div>`,
+        <button class="ghost act" data-action="save-schedule" data-id="${esc(d.id)}" data-key="${esc(e.key)}">${esc(tr('Save'))} ${esc(e.name)}</button></div>`,
         )
         .join('')}</details>`
         : ''
@@ -493,10 +496,12 @@ onAction('sched-save', async el => {
     if (res && res.error) return toast(res.error);
     SCHEDULE_EDITS.delete(schedKey(id, target));
     toast(
-      `Saved — ${res && res.delivered === 'mqtt' ? 'sent to the device' : 'the device picks it up on its next poll'}`,
+      res && res.delivered === 'mqtt'
+        ? tr('Saved — sent to the device')
+        : tr('Saved — the device picks it up on its next poll'),
     );
     scheduleDetail(id);
   } catch (e) {
-    toast('Save failed: ' + e.message);
+    toast(`${tr('Save failed')}: ${e.message}`);
   }
 });
