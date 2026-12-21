@@ -15,8 +15,14 @@
 // server-side setting (the stats storage limit) lives in the settings panel
 // under the charts — hidden in Standalone client mode, where a client should
 // not be tuning the server's storage.
+//
+// i18n: every user-facing string goes through t()/tPlural() (keys are the
+// English source strings — see i18n.js). NOTE: four locals used to be named
+// `t` (the totals object, the tooltip element, the yGrid tick counter) —
+// renamed `tot`/`tip`/`k` so the imported t() is never shadowed.
 import { api, esc, toast } from './core.js';
 import { onAction, onChange } from './delegate.js';
+import { t, tPlural } from './i18n.js';
 
 const PREF_DAYS = 'statsDays',
   PREF_CHARTS = 'statsCharts',
@@ -24,6 +30,9 @@ const PREF_DAYS = 'statsDays',
   PREF_UNIT = 'statsUnit',
   PREF_CHART_PETS = 'statsChartPets';
 
+// The titles are i18n KEYS; they are translated at the point of use (toolbar
+// chips, chart cards), never stored translated — the language can change
+// without a reload of these constants.
 const CHART_DEFS = [
   ['weight', 'Weight'],
   ['visits', 'Visits / day'],
@@ -45,7 +54,7 @@ try {
 CHART_DEFS.forEach(([k]) => {
   if (typeof charts[k] !== 'boolean') charts[k] = true;
 });
-// Per-chart pet filter: 'all', '0' (the unattributed bucket) or a pet id.
+// Per-chart pet filter: 'all', '0' (the unattributed bucket) or one id.
 // This is the "show me ONE cat's weight" control — the toolbar's pet filter
 // narrows the whole tab server-side; this narrows a single chart client-side.
 let chartPets = {};
@@ -77,7 +86,7 @@ const PALETTE = [
   '#bab0ac',
 ];
 const petColor = pid => (pid == null ? '#8a93a0' : PALETTE[(pid - 1) % PALETTE.length]);
-const petName = (names, pid) => (pid == null ? 'Unknown' : names[pid] || `Pet ${pid}`);
+const petName = (names, pid) => (pid == null ? t('Unknown') : names[pid] || `${t('Pet')} ${pid}`);
 
 let DATA = null;
 let _resizeBound = false;
@@ -85,14 +94,14 @@ let _resizeBound = false;
 export async function loadStats() {
   const view = document.getElementById('statsView');
   if (!view) return;
-  view.innerHTML = '<p class="sub">Loading stats…</p>';
+  view.innerHTML = `<p class="sub">${esc(t('Loading stats…'))}</p>`;
   try {
     const q =
       '?days=' + days + (petFilter !== 'all' ? '&pet=' + encodeURIComponent(petFilter) : '');
     DATA = await api('stats' + q);
   } catch (e) {
     DATA = null;
-    view.innerHTML = `<p class="sub">Stats unavailable: ${esc(e.message || e)}</p>`;
+    view.innerHTML = `<p class="sub">${esc(t('Stats unavailable'))}: ${esc(e.message || e)}</p>`;
     return;
   }
   bindResize();
@@ -123,8 +132,8 @@ function yGrid(ymin, ymax, yFmt, w, h) {
   const pw = w - ML - MR,
     ph = h - MT - MB;
   let g = '';
-  for (let t = 0; t <= 2; t++) {
-    const v = ymin + ((ymax - ymin) / 2) * t;
+  for (let k = 0; k <= 2; k++) {
+    const v = ymin + ((ymax - ymin) / 2) * k;
     const y = MT + ph - (ph * (v - ymin)) / (ymax - ymin || 1);
     g += `<line class="grid" x1="${ML}" y1="${y.toFixed(1)}" x2="${w - MR}" y2="${y.toFixed(1)}"/>`;
     g += `<text x="${ML - 6}" y="${(y + 4).toFixed(1)}" text-anchor="end">${esc(yFmt(v))}</text>`;
@@ -230,33 +239,33 @@ function legend(items) {
 // no scroll math enters; hidden on mouseout, on repaint and on scroll (a
 // fixed element would otherwise drift away from its point).
 function hideTip() {
-  const t = document.getElementById('statsTip');
-  if (t) t.style.display = 'none';
+  const tip = document.getElementById('statsTip');
+  if (tip) tip.style.display = 'none';
 }
 
 function showTip(el) {
   const main = el.getAttribute('data-tip');
   if (!main) return;
-  let t = document.getElementById('statsTip');
-  if (!t) {
-    t = document.createElement('div');
-    t.id = 'statsTip';
-    t.className = 'stats-tip';
-    document.body.appendChild(t);
+  let tip = document.getElementById('statsTip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'statsTip';
+    tip.className = 'stats-tip';
+    document.body.appendChild(tip);
   }
   const sub = el.getAttribute('data-sub') || '';
-  t.innerHTML = `<b>${esc(main)}</b>` + (sub ? `<span class="tip-sub">${esc(sub)}</span>` : '');
-  t.style.display = 'block';
+  tip.innerHTML = `<b>${esc(main)}</b>` + (sub ? `<span class="tip-sub">${esc(sub)}</span>` : '');
+  tip.style.display = 'block';
   const r = el.getBoundingClientRect();
-  const tw = t.offsetWidth,
-    th = t.offsetHeight;
+  const tw = tip.offsetWidth,
+    th = tip.offsetHeight;
   let x = r.left + r.width / 2 - tw / 2;
   let y = r.top - th - 8;
   const vw = (typeof window !== 'undefined' && window.innerWidth) || 1200;
   x = Math.max(6, Math.min(x, vw - tw - 6));
   if (y < 4) y = r.bottom + 8; // clipped at the top edge: flip below the point
-  t.style.left = `${x}px`;
-  t.style.top = `${y}px`;
+  tip.style.left = `${x}px`;
+  tip.style.top = `${y}px`;
 }
 
 // Document-level, so repainted charts need no re-binding. Bound at module
@@ -318,13 +327,15 @@ function petOptions(sel) {
   const opt = (v, lab) =>
     `<option value="${esc(v)}"${String(sel) === String(v) ? ' selected' : ''}>${esc(lab)}</option>`;
   return (
-    opt('all', 'All pets') + opt('0', 'Unknown') + pets.map(p => opt(String(p.id), p.name)).join('')
+    opt('all', t('All pets')) +
+    opt('0', t('Unknown')) +
+    pets.map(p => opt(String(p.id), p.name)).join('')
   );
 }
 
 // One chart's SVG (or empty state) at a measured pixel size.
 function chartSvg(key, s, w, h) {
-  if (!s) return '<div class="chart-empty">No data in this window.</div>';
+  if (!s) return `<div class="chart-empty">${esc(t('No data in this window.'))}</div>`;
   const pids = petIdsFor(s, key);
   if (key === 'weight') {
     const lines = pids
@@ -338,7 +349,7 @@ function chartSvg(key, s, w, h) {
       }))
       .filter(l => l.points.some(v => v != null));
     if (!lines.length) {
-      return '<div class="chart-empty">No weight data yet — weights come from visit events the device reports.</div>';
+      return `<div class="chart-empty">${esc(t('No weight data yet — weights come from visit events the device reports.'))}</div>`;
     }
     return (
       lineChart(
@@ -374,7 +385,9 @@ function chartSvg(key, s, w, h) {
         }),
       }))
       .filter(l => l.points.some(v => v != null));
-    if (!lines.length) return '<div class="chart-empty">No visit durations in this window.</div>';
+    if (!lines.length) {
+      return `<div class="chart-empty">${esc(t('No visit durations in this window.'))}</div>`;
+    }
     return (
       lineChart(
         s.labels,
@@ -382,9 +395,9 @@ function chartSvg(key, s, w, h) {
         v => Math.round(v) + 'm',
         w,
         h,
-        v => Math.round(v) + ' min',
+        v => Math.round(v) + ' ' + t('min'),
       ) +
-      '<div class="chart-empty" style="text-align:left;padding:6px 0 0">Average visit length per day — days without a visit are gaps, not zeros.</div>' +
+      `<div class="chart-empty" style="text-align:left;padding:6px 0 0">${esc(t('Average visit length per day — days without a visit are gaps, not zeros.'))}</div>` +
       legend(lines.map(l => ({ name: l.name, color: l.color })))
     );
   }
@@ -392,8 +405,8 @@ function chartSvg(key, s, w, h) {
     const dayTotals = f =>
       s.dayList.map(d => pids.reduce((sum, pid) => sum + (s.get(d, pid, f) || 0), 0));
     const stacks = [
-      { name: 'Health alerts', color: '#e15759', values: dayTotals('alerts') },
-      { name: 'Faults', color: '#edc948', values: dayTotals('faults') },
+      { name: t('Health alerts'), color: '#e15759', values: dayTotals('alerts') },
+      { name: t('Faults'), color: '#edc948', values: dayTotals('faults') },
     ];
     return (
       barChart(s.labels, stacks, v => String(Math.round(v)), w, h) +
@@ -403,7 +416,7 @@ function chartSvg(key, s, w, h) {
   if (key === 'cleanings') {
     const stacks = [
       {
-        name: 'Cleanings',
+        name: t('Cleanings'),
         color: '#76b7b2',
         values: s.dayList.map(d =>
           pids.reduce((sum, pid) => sum + (s.get(d, pid, 'cleanings') || 0), 0),
@@ -419,9 +432,9 @@ function chartSvg(key, s, w, h) {
 
 function chartCard(key, title) {
   const big = bigChart === key ? ' big' : '';
-  return `<div class="card stat-chart${big}" data-action="stats-chart-toggle" data-chart="${key}" title="Click to expand / collapse">
+  return `<div class="card stat-chart${big}" data-action="stats-chart-toggle" data-chart="${key}" title="${esc(t('Click to expand / collapse'))}">
   <div class="stat-chart-head"><h3>${esc(title)}</h3>
-  <select data-change="stats-chart-pet" data-chart="${key}" title="Show one pet in this chart">${petOptions(chartPets[key])}</select></div>
+  <select data-change="stats-chart-pet" data-chart="${key}" title="${esc(t('Show one pet in this chart'))}">${petOptions(chartPets[key])}</select></div>
   <div class="chart-box" data-chart="${key}"></div></div>`;
 }
 
@@ -447,36 +460,58 @@ function toolbar() {
   const opt = (v, lab, cur) =>
     `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(lab)}</option>`;
   return `<div class="stats-toolbar">
-  <label class="sub">Window
-    <select data-change="stats-days">${opt('7', '7 days', days)}${opt('30', '30 days', days)}${opt('90', '90 days', days)}${opt('365', '365 days', days)}</select>
+  <label class="sub">${esc(t('Window'))}
+    <select data-change="stats-days">${opt('7', t('7 days'), days)}${opt('30', t('30 days'), days)}${opt('90', t('90 days'), days)}${opt('365', t('365 days'), days)}</select>
   </label>
-  <label class="sub">Pet
-    <select data-change="stats-pet">${opt('all', 'All pets', petFilter)}${pets.map(p => opt(String(p.id), p.name, petFilter)).join('')}</select>
+  <label class="sub">${esc(t('Pet'))}
+    <select data-change="stats-pet">${opt('all', t('All pets'), petFilter)}${pets.map(p => opt(String(p.id), p.name, petFilter)).join('')}</select>
   </label>
-  <label class="sub">Weight
+  <label class="sub">${esc(t('Weight'))}
     <select data-change="stats-unit">${opt('kg', 'kg', unit)}${opt('lb', 'lb', unit)}</select>
   </label>
-  <button class="pill" data-action="stats-refresh" title="Recompute from the event history">Refresh</button>
+  <button class="pill" data-action="stats-refresh" title="${esc(t('Recompute from the event history'))}">${esc(t('Refresh'))}</button>
   <span class="stats-chips">${CHART_DEFS.map(
     ([k, lab]) =>
-      `<label class="chip"><input type="checkbox" data-change="stats-chart" data-chart="${k}"${charts[k] ? ' checked' : ''}> ${esc(lab)}</label>`,
+      `<label class="chip"><input type="checkbox" data-change="stats-chart" data-chart="${k}"${charts[k] ? ' checked' : ''}> ${esc(t(lab))}</label>`,
   ).join('')}</span>
 </div>`;
 }
 
+// The summary line under the toolbar. Every count goes through tPlural —
+// Russian inflects them (визит/визита/визитов), and the forms live HERE,
+// inline, not in the dictionary: a count string is self-contained.
 function totalsLine() {
-  const t = (DATA && DATA.totals) || {};
-  const ms = t.visit_ms || 0;
+  const tot = (DATA && DATA.totals) || {};
+  const ms = tot.visit_ms || 0;
   const h = Math.floor(ms / 3600000),
     m = Math.round((ms % 3600000) / 60000);
-  let w = '';
-  if (t.weight_min != null && t.weight_max != null) {
-    w = ` · weight ${convFmt(t.weight_min)}–${convFmt(t.weight_max)} ${unit}`;
+  const parts = [
+    tPlural(tot.visits || 0, {
+      en: ['{n} visit', '{n} visits'],
+      ru: ['{n} визит', '{n} визита', '{n} визитов'],
+    }),
+    `${h}${t('h')} ${m}${t('m')} ${t('in box')}`,
+    tPlural(tot.alerts || 0, {
+      en: ['{n} health alert', '{n} health alerts'],
+      ru: ['{n} тревога здоровья', '{n} тревоги здоровья', '{n} тревог здоровья'],
+    }),
+    tPlural(tot.faults || 0, {
+      en: ['{n} fault', '{n} faults'],
+      ru: ['{n} сбой', '{n} сбоя', '{n} сбоев'],
+    }),
+    tPlural(tot.cleanings || 0, {
+      en: ['{n} cleaning', '{n} cleanings'],
+      ru: ['{n} уборка', '{n} уборки', '{n} уборок'],
+    }),
+    tPlural(tot.seen || 0, {
+      en: ['{n} sighting', '{n} sightings'],
+      ru: ['{n} обнаружение', '{n} обнаружения', '{n} обнаружений'],
+    }),
+  ];
+  if (tot.weight_min != null && tot.weight_max != null) {
+    parts.push(`${t('weight')} ${convFmt(tot.weight_min)}–${convFmt(tot.weight_max)} ${unit}`);
   }
-  return (
-    `${t.visits || 0} visits · ${h}h ${m}m in box · ${t.alerts || 0} health alerts · ` +
-    `${t.faults || 0} faults · ${t.cleanings || 0} cleanings · ${t.seen || 0} sightings${w}`
-  );
+  return parts.join(' · ');
 }
 
 function settingsPanel() {
@@ -484,17 +519,21 @@ function settingsPanel() {
   const ret = String(st.retention_days || '');
   const opt = (v, lab) =>
     `<option value="${esc(v)}"${ret === v ? ' selected' : ''}>${esc(lab)}</option>`;
+  const rows = st.rows || 0;
   return `<div class="card stats-settings">
-  <h3>Stats settings</h3>
-  <p class="sub">Daily aggregates are stored server-side (one row per day and pet) so the storage
-    limit below has something to limit. The raw event history the Timeline reads is never touched —
-    pruning here only drops the derived stats.</p>
-  <label class="sub">Stats storage limit
+  <h3>${esc(t('Stats settings'))}</h3>
+  <p class="sub">${esc(t('Daily aggregates are stored server-side (one row per day and pet) so the storage limit below has something to limit. The raw event history the Timeline reads is never touched — pruning here only drops the derived stats.'))}</p>
+  <label class="sub">${esc(t('Stats storage limit'))}
     <select data-change="stats-retention">
-      ${opt('', 'Off — keep everything')}${opt('90', '90 days')}${opt('180', '180 days')}${opt('365', '365 days')}
+      ${opt('', t('Off — keep everything'))}${opt('90', t('90 days'))}${opt('180', t('180 days'))}${opt('365', t('365 days'))}
     </select>
   </label>
-  <p class="sub mut">Stored: ${st.rows || 0} day-row${st.rows === 1 ? '' : 's'}${ret ? ` · pruning beyond ${esc(ret)} days` : ''}</p>
+  <p class="sub mut">${esc(t('Stored'))}: ${esc(
+    tPlural(rows, {
+      en: ['{n} day-row', '{n} day-rows'],
+      ru: ['{n} запись', '{n} записи', '{n} записей'],
+    }),
+  )}${ret ? ` · ${esc(t('pruning beyond {n} days', { n: ret }))}` : ''}</p>
 </div>`;
 }
 
@@ -505,7 +544,7 @@ function render() {
   html += `<p class="sub stats-totals">${esc(totalsLine())}</p>`;
   html += '<div class="stats-charts">';
   CHART_DEFS.forEach(([k, lab]) => {
-    if (charts[k]) html += chartCard(k, lab);
+    if (charts[k]) html += chartCard(k, t(lab));
   });
   html += '</div>';
   html += settingsPanel();
@@ -518,11 +557,11 @@ function render() {
 function bindResize() {
   if (_resizeBound || typeof window === 'undefined' || !window.addEventListener) return;
   _resizeBound = true;
-  let t = null;
+  let timer = null;
   window.addEventListener('scroll', hideTip, true);
   window.addEventListener('resize', () => {
-    clearTimeout(t);
-    t = setTimeout(() => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
       const sec = document.getElementById('tab-stats');
       if (DATA && sec && !sec.classList.contains('hidden')) paintCharts();
     }, 250);
@@ -602,9 +641,9 @@ onChange('stats-retention', async el => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ stats_retention: el.value }),
     });
-    toast(r.ok ? 'Saved · stats storage limit' : 'Error: ' + (r.error || 'failed'));
+    toast(r.ok ? t('Saved · stats storage limit') : `${t('Error')}: ${r.error || t('failed')}`);
   } catch (e) {
-    toast('Error: ' + (e.message || e));
+    toast(`${t('Error')}: ${e.message || e}`);
   }
   loadStats();
 });
