@@ -1,6 +1,7 @@
 import { api, esc, toast } from './core.js';
 import { onAction, onChange } from './delegate.js';
 import { help } from './help.js';
+import { getLang, setLang, t } from './i18n.js';
 
 // ---------------- Setup ----------------
 // Categories with BOTH a size and an age cap, in display order. This is the
@@ -88,6 +89,11 @@ async function loadSetup() {
       <label class="ctrl"><span>Proxy mode<br><span class="mut" style="font-size:11px">forward every device request to the real PetKit cloud and answer with its reply</span></span>${sw('proxy_mode', s.proxy_mode)}</label>
       <label class="ctrl"><span>Traffic capture<br><span class="mut" style="font-size:11px">record HTTP + MQTT to JSONL (see Capture tab)</span></span>${sw('capture', s.capture)}</label>
       <label class="ctrl"><span>Standalone client mode<br><span class="mut" style="font-size:11px">Hide settings and server features — the panel keeps only the daily-use surface</span></span>${sw('client_mode', s.client_mode)}</label>
+      <label class="ctrl"><span>${t('Language')}<br><span class="mut" style="font-size:11px">${t('Interface language — per browser, stored on this device only')}</span></span>
+        <select data-change="lang-pick">
+          <option value="en"${getLang() === 'en' ? ' selected' : ''}>English</option>
+          <option value="ru"${getLang() === 'ru' ? ' selected' : ''}>Русский</option>
+        </select></label>
     </div>
     ${
       on
@@ -163,6 +169,13 @@ async function loadSetup() {
   if (on) loadBlocked(i.redactions || {});
 }
 onChange('save-setting', el => saveSetting(el.dataset.key, el.checked));
+// Language is a per-browser preference, not a server setting: switching it
+// re-renders every string, and a full reload is the simplest path that
+// cannot leave a half-translated panel on screen.
+onChange('lang-pick', el => {
+  setLang(el.value);
+  location.reload();
+});
 // "custom…" only reveals the text box; nothing is saved until a real value is
 // picked, so switching to it does not blank a working upstream.
 onChange('save-upstream', el =>
