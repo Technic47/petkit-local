@@ -76,7 +76,10 @@ export function tPlural(n, forms) {
 // load translates the shell as soon as the module graph is up — the brief
 // English flash is the price of not shipping the dictionaries inline.
 export function applyI18n(root) {
-  const scope = root || document;
+  // `typeof document` guard: core.js imports this module, and a few test
+  // harnesses load it under node before any DOM stub exists. Referencing a
+  // bare `document` there throws before the null-check below can run.
+  const scope = root || (typeof document !== 'undefined' ? document : null);
   if (!scope || !scope.querySelectorAll) return;
   scope.querySelectorAll('[data-i18n]').forEach(el => {
     el.textContent = t(el.dataset.i18n);

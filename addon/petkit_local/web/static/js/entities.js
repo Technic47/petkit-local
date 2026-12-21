@@ -1,6 +1,7 @@
 import { esc } from './core.js';
 import { fmtEntityValue } from './format.js';
 import { help } from './help.js';
+import { t } from './i18n.js';
 
 //: Device ids whose State card is showing every entity rather than just the
 //: sensors. Not persisted: it is a "let me check something" mode, and coming
@@ -63,7 +64,7 @@ function secondsToClock(v) {
 function controlRow(id, e, kind) {
   const k = kind ? ` data-kind="${esc(kind)}"` : '';
   const nm = esc(e.name);
-  const h = ENTITY_HELP[e.key] ? help(ENTITY_HELP[e.key]) : '';
+  const h = ENTITY_HELP[e.key] ? help(t(ENTITY_HELP[e.key])) : '';
   const cell = btn => `<span class="ctrl-cell">${btn}${h}</span>`;
   if (e.component === 'switch') {
     const on = e.value === 1 || e.value === true || e.value === '1';
