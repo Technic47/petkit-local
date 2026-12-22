@@ -63,7 +63,7 @@ function secondsToClock(v) {
 //: PENDING_EDITS map worked around for inline inputs).
 function controlRow(id, e, kind) {
   const k = kind ? ` data-kind="${esc(kind)}"` : '';
-  const nm = esc(e.name);
+  const nm = esc(t(e.name));
   const h = ENTITY_HELP[e.key] ? help(t(ENTITY_HELP[e.key])) : '';
   const cell = btn => `<span class="ctrl-cell">${btn}${h}</span>`;
   if (e.component === 'switch') {
@@ -78,9 +78,9 @@ function controlRow(id, e, kind) {
     // picker reads it back.
     const range =
       e.min != null && e.max != null
-        ? ` (${esc(e.min)}–${esc(e.max)}${e.unit ? ' ' + esc(e.unit) : ''})`
+        ? ` (${esc(e.min)}–${esc(e.max)}${e.unit ? ' ' + esc(t(e.unit)) : ''})`
         : e.unit
-          ? ` (${esc(e.unit)})`
+          ? ` (${esc(t(e.unit))})`
           : '';
     return cell(
       `<button class="ctrl-btn" data-action="ctrl-pick" data-component="number" data-id="${esc(id)}" data-key="${esc(e.key)}" data-value="${esc(e.value ?? '')}" data-min="${esc(e.min ?? '')}" data-max="${esc(e.max ?? '')}" data-step="${esc(e.step ?? '')}"${k}>${nm}: ${esc(e.value ?? '—')}${range ? `<span class="mut">${range}</span>` : ''}</button>`,
@@ -106,7 +106,7 @@ function controlRow(id, e, kind) {
   const sel = values.findIndex(v => String(v) === String(e.value));
   const cur = sel >= 0 ? (e.options || [])[sel] : null;
   return cell(
-    `<button class="ctrl-btn" data-action="ctrl-pick" data-component="select" data-id="${esc(id)}" data-key="${esc(e.key)}" data-value="${esc(e.value ?? '')}" data-options="${esc(JSON.stringify(e.options || []))}"${k}>${nm}: ${esc(cur == null ? '—' : cur)}</button>`,
+    `<button class="ctrl-btn" data-action="ctrl-pick" data-component="select" data-id="${esc(id)}" data-key="${esc(e.key)}" data-value="${esc(e.value ?? '')}" data-options="${esc(JSON.stringify(e.options || []))}"${k}>${nm}: ${esc(cur == null ? '—' : t(cur))}</button>`,
   );
 }
 

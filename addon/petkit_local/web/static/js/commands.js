@@ -38,7 +38,7 @@ onAction('ctrl-pick', el => {
       ? opts
           .map(
             o =>
-              `<button class="ctrl-opt" data-action="ctrl-choose" data-val="${esc(o)}">${esc(o)}</button>`,
+              `<button class="ctrl-opt" data-action="ctrl-choose" data-val="${esc(o)}">${esc(t(o))}</button>`,
           )
           .join('')
       : `<span class="mut">${esc(t('No options'))}</span>`;

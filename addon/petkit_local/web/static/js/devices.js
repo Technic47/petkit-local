@@ -216,7 +216,7 @@ function accBody(a) {
     <div><button class="act" data-action="ble-read-now" data-id="${esc(a.petkit_id)}">${esc(t('Read now'))}</button>${actions
       .map(
         e =>
-          `<button class="act" data-action="press-entity" data-id="${esc(a.petkit_id)}" data-key="${esc(e.key)}" data-kind="ble" data-name="${esc(e.name)}">${esc(e.name)}</button>`,
+          `<button class="act" data-action="press-entity" data-id="${esc(a.petkit_id)}" data-key="${esc(e.key)}" data-kind="ble" data-name="${esc(t(e.name))}">${esc(t(e.name))}</button>`,
       )
       .join('')}</div></div>
   ${
@@ -713,7 +713,7 @@ function renderPanelBody(d) {
                 ),
           )}`,
           `
-    <div class="act-grid">${d.actions.map(a => `<button class="act${a.destructive ? ' danger' : ''}" data-action="send-action" data-id="${esc(d.id)}" data-key="${esc(a.key)}" data-destructive="${a.destructive ? 1 : 0}" data-name="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>
+    <div class="act-grid">${d.actions.map(a => `<button class="act${a.destructive ? ' danger' : ''}" data-action="send-action" data-id="${esc(d.id)}" data-key="${esc(a.key)}" data-destructive="${a.destructive ? 1 : 0}" data-name="${esc(t(a.name))}">${esc(t(a.name))}</button>`).join('')}</div>
     <span class="cmd-out mut" style="display:inline-block;margin-top:6px"></span>`,
           true,
         )
