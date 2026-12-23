@@ -446,7 +446,7 @@ function dbgBody(d) {
 
   const codeBlock = c
     ? `<table class="tl-dbgt">
-      <tr><td>${esc(t('Means'))}</td><td colspan="2"><b>${esc(c.label)}</b></td><td>${dbgGrade(c.grade)}</td></tr>
+      <tr><td>${esc(t('Means'))}</td><td colspan="2"><b>${esc(t(c.label))}</b></td><td>${dbgGrade(c.grade)}</td></tr>
       ${c.firmware ? `<tr><td>${esc(t('Firmware'))}</td><td colspan="3"><code>${esc(c.firmware)}</code></td></tr>` : ''}
       ${c.note ? `<tr class="tl-note"><td></td><td colspan="3" class="mut">${esc(c.note)}</td></tr>` : ''}
     </table>`

@@ -1,4 +1,5 @@
 import { BASE } from './core.js';
+import { t } from './i18n.js';
 import { loadDevices, scheduleRefresh, scheduleDetail } from './devices.js';
 import { pushLog } from './log.js';
 import { loadPatchers } from './patchers.js';
@@ -15,7 +16,7 @@ let _wsRetry = WS_RETRY_MIN;
 function connectWS() {
   const st = document.getElementById('wsState');
   const down = () => {
-    st.textContent = 'reconnecting';
+    st.textContent = t('reconnecting');
     st.className = 'pill bad';
     setTimeout(connectWS, _wsRetry);
     _wsRetry = Math.min(_wsRetry * 2, WS_RETRY_MAX);
@@ -34,7 +35,7 @@ function connectWS() {
   }
   ws.onopen = () => {
     _wsRetry = WS_RETRY_MIN;
-    st.textContent = 'live';
+    st.textContent = t('live');
     st.className = 'pill ok';
   };
   ws.onclose = down;

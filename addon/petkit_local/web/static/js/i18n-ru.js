@@ -1203,4 +1203,17 @@ export const RU = {
   'Two-Way Talk (Intercom)': 'Двусторонняя связь (интерком)',
   "Adds a local audio sink so the panel can talk to the device speaker — real two-way audio without PetKit's cloud, which used Agora (replaced by Local Camera Streaming).\n\nWhat it does: installs a small sink script once into writable app storage and adds a pre-init block to the boot wrapper that runs an nc listener on TCP 9010. Per connection it feeds a named pipe to the firmware's own pktool play_aac, which hands it to media (the IMP pipeline that owns the speaker). The add-on transcodes your browser microphone to 16 kHz mono AAC and streams it in; listening is the existing camera audio the other way.\n\nRequires a camera model with a speaker, and is normally used together with Local Camera Streaming. Removing the patch deletes the sink script and rewrites the boot wrapper, restoring stock on the next reboot.\n\nNote: the listener on TCP 9010 is unauthenticated and reachable from your whole LAN while applied — it plays audio only (no shell), but anyone on the network can push sound to the speaker. Apply on trusted networks only.\n\nHalf-duplex: mute listening while you talk to avoid echo (the device's native echo cancellation lived on the Agora path this replaces).":
     'Добавляет локальный аудиовыход, чтобы панель могла говорить через динамик устройства — настоящее двустороннее аудио без облака PetKit, которое использовало Agora (заменено патчем локальной трансляции камеры).\n\nЧто он делает: один раз устанавливает небольшой sink-скрипт в записываемое хранилище приложения и добавляет в boot wrapper pre-init блок, который запускает слушатель nc на TCP 9010. На каждое соединение он кормит именованный pipe собственным pktool play_aac прошивки, который передаёт звук в media (IMP-конвейер, владеющий динамиком). Аддон транскодирует микрофон браузера в 16 kHz mono AAC и стримит его; слушать — существующее аудио камеры в обратную сторону.\n\nНужна модель с камерой и динамиком; обычно используют вместе с локальной трансляцией камеры. Удаление патча убирает sink-скрипт и переписывает boot wrapper, возвращая стоковое состояние после следующей перезагрузки.\n\nВнимание: слушатель на TCP 9010 без аутентификации и доступен из всей твоей LAN, пока патч применён — он только проигрывает аудио (без shell), но любой в сети может стримить звук в динамик. Применяй только в доверенных сетях.\n\nПолудуплекс: выключай прослушивание, пока говоришь, чтобы избежать эха (родная эхоподавление устройства жила на пути Agora, который этот патч заменяет).',
+
+  // --- Global chrome: ws pill, theme picker, devlog reasons ---
+  'Interface theme': 'Тема интерфейса',
+  live: 'онлайн',
+  'no log directory is configured': 'каталог логов не настроен',
+  reconnecting: 'переподключение',
+  'the bucket address cannot be split into a host the device can build — it needs a dotted name or IP':
+    'адрес бакета нельзя разбить на хост, который устройство сможет собрать — нужно доменное имя или IP',
+  'this app has no bucket address, so there is nowhere to send the device':
+    'у приложения нет адреса бакета — направлять устройство некуда',
+  '☀️ Light': '☀️ Светлая',
+  '🌗 System': '🌗 Система',
+  '🌙 Dark': '🌙 Тёмная',
 };

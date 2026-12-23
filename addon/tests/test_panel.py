@@ -219,7 +219,10 @@ def test_every_nav_tab_is_in_the_section_hide_list():
     buttons = set(re.findall(r'data-tab="([^"]+)"', html))
     sections = set(re.findall(r'<section id="tab-([^"]+)"', html))
     assert buttons == sections, "every nav button needs a tab section"
-    m = re.search(r"\[([^\[\]]+)\]\s*\.forEach\(t =>", nav)
+    # The parameter name is not pinned: nav.js renamed its forEach param to
+    # `tab` so the i18n `t` import cannot be shadowed — the guard is about
+    # the LIST covering every tab, not about the identifier.
+    m = re.search(r"\[([^\[\]]+)\]\s*\.forEach\(\w+ =>", nav)
     assert m, "nav.js section hide-list not found"
     listed = set(re.findall(r"'([^']+)'", m.group(1)))
     assert buttons <= listed, f"tabs missing from nav.js hide-list: {buttons - listed}"

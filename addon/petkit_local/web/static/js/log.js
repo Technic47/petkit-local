@@ -216,7 +216,7 @@ async function loadDeviceLogs() {
     pick.innerHTML = '<option value="">' + esc(t('no logs yet')) + '</option>';
     const why = DEVLOG.reason
       ? t('Cannot collect: {reason}.', {
-          reason: DEVLOG_REASONS[DEVLOG.reason] || esc(DEVLOG.reason),
+          reason: t(DEVLOG_REASONS[DEVLOG.reason] || DEVLOG.reason),
         })
       : (r.enabled_devices || []).length
         ? t(

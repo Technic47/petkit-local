@@ -1,5 +1,6 @@
 import { api } from './core.js';
 import { onAction } from './delegate.js';
+import { t } from './i18n.js';
 import { loadDevices } from './devices.js';
 import { loadDeviceLogs } from './log.js';
 import { loadCapture } from './capture.js';
@@ -28,8 +29,8 @@ document.querySelectorAll('nav button').forEach(b =>
       'capture',
       'patchers',
       'setup',
-    ].forEach(t =>
-      document.getElementById('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab),
+    ].forEach(tab =>
+      document.getElementById('tab-' + tab).classList.toggle('hidden', tab !== b.dataset.tab),
     );
     // Devices needs an entry now: refreshes are skipped while the tab is
     // hidden, so coming back to it has to repaint rather than wait for a tick.
@@ -45,9 +46,9 @@ document.querySelectorAll('nav button').forEach(b =>
   }),
 );
 
-function gotoTab(t) {
-  if (tabHidden(t)) return;
-  document.querySelector('nav button[data-tab="' + t + '"]').click();
+function gotoTab(tab) {
+  if (tabHidden(tab)) return;
+  document.querySelector('nav button[data-tab="' + tab + '"]').click();
 }
 onAction('goto-tab', el => gotoTab(el.dataset.tab));
 
@@ -55,8 +56,8 @@ onAction('goto-tab', el => gotoTab(el.dataset.tab));
 //: Patchers) — a link to one of them from a visible card must not dead-end
 //: into a panel with no way back to the bar, so goto-tab refuses them.
 const SIMPLE_HIDDEN_TABS = ['provision', 'capture', 'patchers'];
-function tabHidden(t) {
-  return document.body.classList.contains('simple-mode') && SIMPLE_HIDDEN_TABS.includes(t);
+function tabHidden(tab) {
+  return document.body.classList.contains('simple-mode') && SIMPLE_HIDDEN_TABS.includes(tab);
 }
 
 // The mode is a server setting (like Traffic capture: the same for every
@@ -84,8 +85,8 @@ const THEME_KEY = 'petkit-theme';
 const THEME_LABELS = { system: '🌗 System', dark: '🌙 Dark', light: '☀️ Light' };
 function savedTheme() {
   try {
-    const t = localStorage.getItem(THEME_KEY);
-    return THEME_LABELS[t] ? t : 'system';
+    const key = localStorage.getItem(THEME_KEY);
+    return THEME_LABELS[key] ? key : 'system';
   } catch (_) {
     return 'system';
   }
@@ -97,7 +98,7 @@ function applyTheme(mode) {
     else delete root.dataset.theme;
   }
   const btn = document.getElementById('themeBtn');
-  if (btn) btn.textContent = THEME_LABELS[mode] || THEME_LABELS.system;
+  if (btn) btn.textContent = t(THEME_LABELS[mode] || THEME_LABELS.system);
 }
 applyTheme(savedTheme());
 
@@ -116,7 +117,7 @@ onAction('theme-menu', el => {
   pop.innerHTML = Object.keys(THEME_LABELS)
     .map(
       m =>
-        `<button class="ctrl-opt" data-action="theme-choose" data-theme="${m}">${THEME_LABELS[m]}${m === cur ? ' ✓' : ''}</button>`,
+        `<button class="ctrl-opt" data-action="theme-choose" data-theme="${m}">${t(THEME_LABELS[m])}${m === cur ? ' ✓' : ''}</button>`,
     )
     .join('');
   document.body.appendChild(pop);
@@ -128,8 +129,8 @@ onAction('theme-menu', el => {
     ) + 'px';
   pop.style.top = r.bottom + window.scrollY + 6 + 'px';
   pop.away = ev => {
-    const t = ev.target;
-    if (!pop.contains(t) && !(t.closest && t.closest('[data-action="theme-menu"]')))
+    const tgt = ev.target;
+    if (!pop.contains(tgt) && !(tgt.closest && tgt.closest('[data-action="theme-menu"]')))
       closeThemePop();
   };
   document.addEventListener('click', pop.away, true);
