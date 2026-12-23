@@ -2,6 +2,7 @@
 fallback-to-key chain and the lang switch. A plural rule off by one case
 turns "5 визитов" into "5 визит" and no Python-side test would ever see it —
 the strings live in JS, so the rules are tested where they run."""
+import re
 import subprocess
 import textwrap
 from pathlib import Path
@@ -52,3 +53,30 @@ def test_i18n_rules(tmp_path):
     assert "I18N OK" in r.stdout, (
         "the i18n core misbehaved:\n" f"{r.stdout.strip()[:1000]}\n{r.stderr.strip()[:1000]}"
     )
+
+
+def test_server_label_tables_are_ru_covered():
+    """Every human-readable label the server composes for the panel must have
+    a Russian dictionary entry, or it silently renders English under a RU UI.
+    PRODUCT names (DEVICE_NAMES) are the deliberate exception — commercial
+    names are identical in both languages — and raw content keys used as
+    debug-field labels stay technical, so neither is asserted here."""
+    from petkit_local.events import codes, decode
+
+    values = set(decode.TRIGGER.values()) | set(decode.TRIGGER_SHORT.values())
+    values |= set(decode.RESULT.values()) | {decode.RESULT_KITTEN}
+    values |= set(decode.ERR_TEXT.values())
+    values |= set(codes.WORK_MODES.values()) | set(codes.FOUNTAIN_W7H_WORK_MODES.values())
+    values |= set(codes.SAND_TYPES.values())
+    values |= set(codes.FEED_SRC.values()) | set(codes.FEED_RESULT.values())
+    for _members, table in codes.ERROR_FLAGS:
+        values |= set(table.values())
+
+    src = (JS_DIR / "i18n-ru.js").read_text(encoding="utf-8")
+    keys = set()
+    for m in re.finditer(
+        r"^\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\"|([A-Za-z_$][\w$]*))\s*:", src, re.M
+    ):
+        keys.add(m.group(1) or m.group(2) or m.group(3))
+    missing = sorted(v for v in values if v not in keys)
+    assert not missing, f"server labels without a ru translation: {missing}"

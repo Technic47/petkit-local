@@ -49,6 +49,18 @@ function fmtEntityValue(e) {
     if (pretty) return esc(pretty);
   }
   if (e.device_class === 'timestamp') return esc(fmtDateTime(v));
+  // errorMsg is a comma-joined list of decoded fault labels (state_parsers),
+  // never one dictionary key — translate it part by part. Families without
+  // an ERROR_FLAGS table send raw flag names, which pass through untouched.
+  if (e.key === 'errorMsg' && typeof v === 'string' && v)
+    return (
+      esc(
+        v
+          .split(', ')
+          .map(part => t(part))
+          .join(', '),
+      ) + unit
+    );
   return fmtVal(v) + unit;
 }
 

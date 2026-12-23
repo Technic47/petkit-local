@@ -415,7 +415,7 @@ function dbgBody(d) {
     .map(
       f =>
         `<tr>
-      <td>${esc(f.label)}</td><td><b>${esc(fieldText(f))}</b></td>
+      <td>${esc(t(f.label))}</td><td><b>${esc(t(fieldText(f)))}</b></td>
       <td class="mut"><code>${esc(JSON.stringify(f.raw))}</code></td>
       <td>${dbgGrade(f.grade)}</td></tr>` +
         (f.note
@@ -521,7 +521,7 @@ function sessionCard(s) {
     detail = subs.filter(e => e.detail);
 
   return `<div class="card tl-card">
-    ${TL_MULTIDEV ? `<span class="tl-dev">${esc(s.device_name || '')}</span>` : ''}
+    ${TL_MULTIDEV ? `<span class="tl-dev">${s.device_name ? esc(t(s.device_name)) : ''}</span>` : ''}
     ${tlRow(s.display_ts ?? s.ts, head, s.media, true, s.id)}
     ${primary.map(e => tlRow(e.ts, e.label ? esc(t(e.label)) : esc(e.event_type || ''), e.media, false, e.id)).join('')}
     ${detail.length ? `<details class="tl-more"><summary>${esc(tPlural(detail.length, { en: ['show {n} more step', 'show {n} more steps'], ru: ['показать ещё {n} шаг', 'показать ещё {n} шага', 'показать ещё {n} шагов'] }))}</summary>${detail.map(e => tlRow(e.ts, e.label ? esc(t(e.label)) : esc(e.event_type || ''), e.media, false, e.id)).join('')}</details>` : ''}
