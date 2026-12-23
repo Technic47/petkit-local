@@ -2150,7 +2150,7 @@ details.card > summary {
   background: #000;
 }
 .live-card.big .live-stage {
-  cursor: default;
+  cursor: pointer;
 }
 .live-card .live-video {
   display: block;
