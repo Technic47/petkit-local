@@ -1062,4 +1062,28 @@ export const RU = {
     '⚠ Web Bluetooth есть только в <b>Chrome/Edge</b> (десктоп или Android). Firefox, Safari и iOS не умеют подключать устройства.',
   '⚠ Web Bluetooth only works on a <b>secure page</b>, and this one is plain HTTP. Serve Home Assistant over HTTPS with your own certificate — provisioning then works from this tab, Ingress included. You will need <b>Chrome or Edge</b> as well; a plain-HTTP page cannot tell whether you have one, because the browser hides Web Bluetooth entirely until the page is secure.':
     '⚠ Web Bluetooth работает только на <b>защищённой странице</b>, а эта — обычный HTTP. Запусти Home Assistant по HTTPS со своим сертификатом — тогда подключение сработает прямо с этой вкладки, включая Ingress. Также понадобится <b>Chrome или Edge</b>; страница на обычном HTTP не может проверить это, потому что браузер полностью скрывает Web Bluetooth, пока страница не защищена.',
+
+  // --- Live block + media cards ---
+  'Camera waking — wait {n} s': 'Камера просыпается — подожди {n} с',
+  'Check waste': 'Фото отходов',
+  Clip: 'Клип',
+  Close: 'Закрыть',
+  'Connecting…': 'Подключение…',
+  'Full playback still processing…': 'Полное воспроизведение ещё обрабатывается…',
+  Health: 'Фото здоровья',
+  'LAN direct': 'напрямую по LAN',
+  'Live view failed': 'Не удалось показать видео',
+  'Live · WebRTC': 'Видео · WebRTC',
+  Mute: 'Выключить звук',
+  Playback: 'Воспроизведение',
+  Snapshot: 'Снимок',
+  'The camera is still waking up — wait {n} s': 'Камера всё ещё просыпается — подожди {n} с',
+  Timelapse: 'Таймлапс',
+  Unmute: 'Включить звук',
+  'Video processing…': 'Видео обрабатывается…',
+  'WebRTC connection lost': 'соединение WebRTC потеряно',
+  'assembling…': 'собирается…',
+  'camera stream unreachable': 'поток камеры недоступен',
+  'relayed via TURN': 'через TURN',
+  'video processing…': 'видео обрабатывается…',
 };

@@ -30,6 +30,7 @@
 
 import { BASE, esc, toast } from './core.js';
 import { onAction, onSection } from './delegate.js';
+import { t } from './i18n.js';
 
 //: Six seconds, not the roadmap's five: that is the gap the device's tserver
 //: was measured to need (media/go2rtc.py), and a countdown that expires a
@@ -93,7 +94,7 @@ function tickCooldown() {
       COOLDOWN_UNTIL.delete(id);
       if (status) status.textContent = '';
     } else if (status) {
-      status.textContent = `Camera waking — wait ${Math.ceil((until - now) / 1000)} s`;
+      status.textContent = t('Camera waking — wait {n} s', { n: Math.ceil((until - now) / 1000) });
     }
   }
   if (!COOLDOWN_UNTIL.size) {
@@ -108,9 +109,9 @@ function fail(session, msg) {
   // seconds, the status line is not, and "what just happened" is exactly what
   // someone who tapped the preview wants to read. The next repaint mounts a
   // fresh session and tries again on its own.
-  setStatus(session.id, 'Live view failed: ' + msg);
+  setStatus(session.id, t('Live view failed') + ': ' + msg);
   setMode(session.id, '');
-  toast('Live view: ' + msg);
+  toast(t('Live view') + ': ' + msg);
   stopSession(session.id);
 }
 
@@ -132,8 +133,8 @@ async function startWebRTC(session, id, video) {
     video.play().catch(() => {});
     if (session.mode !== 'webrtc') {
       session.mode = 'webrtc';
-      setStatus(id, 'Live · WebRTC');
-      setMode(id, iceServers.length ? 'relayed via TURN' : 'LAN direct');
+      setStatus(id, t('Live · WebRTC'));
+      setMode(id, iceServers.length ? t('relayed via TURN') : t('LAN direct'));
       const mute = document.querySelector(
         `[data-live="${CSS.escape(id)}"] [data-action="live-mute"]`,
       );
@@ -144,7 +145,7 @@ async function startWebRTC(session, id, video) {
     // A connection that was live and then died is a failure worth saying out
     // loud; one that never connected is caught by the no-media timeout below.
     if (session.mode === 'webrtc' && ['failed', 'closed'].includes(pc.connectionState)) {
-      fail(session, 'WebRTC connection lost');
+      fail(session, t('WebRTC connection lost'));
     }
   };
   const offer = await pc.createOffer();
@@ -198,7 +199,7 @@ function startCardSnapshots(s) {
       if (old && old.startsWith('blob:')) URL.revokeObjectURL(old);
       s.fails = 0;
     } catch (_) {
-      if (++s.fails >= SNAP_MAX_FAILURES) fail(s, 'camera stream unreachable');
+      if (++s.fails >= SNAP_MAX_FAILURES) fail(s, t('camera stream unreachable'));
     }
   };
   s.timer = setInterval(tick, SNAP_INTERVAL_MS);
@@ -257,8 +258,8 @@ onSection('livecard', d => {
   return `<div class="live-card" data-live="${esc(id)}">
     <div class="live-stage-slot" data-live-stage="${esc(id)}"></div>
     <div class="live-card-bar">
-      <button class="mini" data-action="live-collapse" data-id="${esc(id)}" hidden>✕ Close</button>
-      <button class="mini" data-action="live-mute" hidden>🔊 Unmute</button>
+      <button class="mini" data-action="live-collapse" data-id="${esc(id)}" hidden>✕ ${esc(t('Close'))}</button>
+      <button class="mini" data-action="live-mute" hidden>🔊 ${esc(t('Unmute'))}</button>
       <span class="live-status mut"></span>
       <span class="grow"></span>
       <span class="live-mode mut"></span>
@@ -275,7 +276,11 @@ onAction('live-expand', el => {
   if (!s || !card) return;
   const until = COOLDOWN_UNTIL.get(id) || 0;
   if (until > Date.now()) {
-    toast(`The camera is still waking up — wait ${Math.ceil((until - Date.now()) / 1000)} s`);
+    toast(
+      t('The camera is still waking up — wait {n} s', {
+        n: Math.ceil((until - Date.now()) / 1000),
+      }),
+    );
     return;
   }
   expandCard(s, card);
@@ -294,7 +299,7 @@ async function expandCard(s, card) {
   if (col) col.hidden = false;
   s.mode = '';
   s.pc = null;
-  setStatus(id, 'Connecting…');
+  setStatus(id, t('Connecting…'));
   setMode(id, '');
   try {
     await startWebRTC(s, id, stage.querySelector('video'));
@@ -348,5 +353,5 @@ onAction('live-mute', el => {
   const video = wrap && wrap.querySelector('video');
   if (!video) return;
   video.muted = !video.muted;
-  el.textContent = video.muted ? '🔊 Unmute' : '🔇 Mute';
+  el.textContent = video.muted ? `🔊 ${t('Unmute')}` : `🔇 ${t('Mute')}`;
 });

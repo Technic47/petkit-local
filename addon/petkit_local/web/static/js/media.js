@@ -1,5 +1,6 @@
 import { BASE, esc, fmtBytes } from './core.js';
 import { onInput, onAction } from './delegate.js';
+import { t } from './i18n.js';
 
 // Encode each path SEGMENT: encodeURI() leaves '#' (and '?') alone, and the
 // device folder name contains one ("Purobot Max Pro 2 (T5 #10000001)") — the
@@ -34,10 +35,10 @@ function _has(m) {
 const KIND_LABELS = { timelapse: 'Timelapse', full: 'Playback', clip: 'Clip' };
 
 function fmtDur(ms) {
-  const t = Math.round(ms / 1000);
-  const h = Math.floor(t / 3600);
-  const m = Math.floor((t % 3600) / 60);
-  const s = t % 60;
+  const total = Math.round(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
   const mm = h ? String(m).padStart(2, '0') : String(m);
   return (h ? h + ':' + mm : String(m)) + ':' + String(s).padStart(2, '0');
 }
@@ -49,7 +50,7 @@ function versionLabel(v) {
   ]
     .filter(Boolean)
     .join(' · ');
-  return (KIND_LABELS[v.kind] || v.kind) + (tail ? ' · ' + tail : '');
+  return t(KIND_LABELS[v.kind] || v.kind) + (tail ? ' · ' + tail : '');
 }
 
 // Thumbnails for one media slot-set. Aspect ratio is preserved (object-fit:
@@ -80,10 +81,10 @@ function mediaThumbs(m) {
   if (Array.isArray(m.versions) && m.versions.length) {
     for (const v of m.versions) opts.push([versionLabel(v), v.url]);
   } else {
-    if (m.preview_url) opts.push(['Timelapse', m.preview_url]);
-    if (m.playback_url) opts.push(['Playback', m.playback_url]);
+    if (m.preview_url) opts.push([t('Timelapse'), m.preview_url]);
+    if (m.playback_url) opts.push([t('Playback'), m.playback_url]);
   }
-  if (!opts.length && m.highlight_url) opts.push(['Clip', m.highlight_url]);
+  if (!opts.length && m.highlight_url) opts.push([t('Clip'), m.highlight_url]);
   const poster = thumbUrl(m.snapshot_url || m.highlight_url || m.playback_url);
   if (autoplay) {
     const open = opts.length
@@ -91,27 +92,27 @@ function mediaThumbs(m) {
       : '';
     html += `<div class="tl-thumb"${open}>
       <video class="lazyvid" muted loop playsinline preload="none" data-src="${esc(mediaUrl(autoplay))}" ${poster ? `poster="${esc(poster)}"` : ''}></video>
-      <span class="tl-play">▶</span>${m.video_pending ? '<span class="tl-badge proc">assembling…</span>' : ''}</div>`;
+      <span class="tl-play">▶</span>${m.video_pending ? `<span class="tl-badge proc">${esc(t('assembling…'))}</span>` : ''}</div>`;
   } else if (m.video_pending) {
     // A recording is expected but its chunks haven't been joined yet. Show the
     // still if we have one (badged), else a clear placeholder — never a raw
     // fragment. The card auto-refreshes when the stitcher finishes (WS 'media').
     html += m.snapshot_url
-      ? `<div class="tl-thumb" data-action="open-gallery" data-media="${esc(JSON.stringify([m.snapshot_url]))}" data-title="Snapshot">
+      ? `<div class="tl-thumb" data-action="open-gallery" data-media="${esc(JSON.stringify([m.snapshot_url]))}" data-title="${esc(t('Snapshot'))}">
            <img class="hide-on-error" src="${esc(thumbUrl(m.snapshot_url))}">
-           <span class="tl-cap">▶ video processing…</span></div>`
-      : `<div class="tl-thumb tl-ph"><div class="tl-ph-in"><span class="tl-spin"></span>Video processing…</div></div>`;
+           <span class="tl-cap">▶ ${esc(t('video processing…'))}</span></div>`
+      : `<div class="tl-thumb tl-ph"><div class="tl-ph-in"><span class="tl-spin"></span>${esc(t('Video processing…'))}</div></div>`;
   } else if (m.snapshot_url) {
-    html += `<div class="tl-thumb" data-action="open-gallery" data-media="${esc(JSON.stringify([m.snapshot_url]))}" data-title="Snapshot">
+    html += `<div class="tl-thumb" data-action="open-gallery" data-media="${esc(JSON.stringify([m.snapshot_url]))}" data-title="${esc(t('Snapshot'))}">
       <img class="hide-on-error" src="${esc(thumbUrl(m.snapshot_url))}"></div>`;
   }
   if (m.waste && m.waste.length) {
-    html += `<div class="tl-thumb small" data-action="open-gallery" data-media="${esc(JSON.stringify(m.waste))}" data-title="Check waste">
+    html += `<div class="tl-thumb small" data-action="open-gallery" data-media="${esc(JSON.stringify(m.waste))}" data-title="${esc(t('Check waste'))}">
       <img class="hide-on-error" src="${esc(thumbUrl(m.waste[0]))}"><span class="tl-badge">${esc(m.waste.length)}</span>
       <span class="tl-cap">Check waste</span></div>`;
   }
   if (m.health && m.health.length) {
-    html += `<div class="tl-thumb small" data-action="open-gallery" data-media="${esc(JSON.stringify(m.health))}" data-title="Health">
+    html += `<div class="tl-thumb small" data-action="open-gallery" data-media="${esc(JSON.stringify(m.health))}" data-title="${esc(t('Health'))}">
       <img class="hide-on-error" src="${esc(thumbUrl(m.health[0]))}"><span class="tl-badge">${esc(m.health.length)}</span>
       <span class="tl-cap">Health</span></div>`;
   }
@@ -209,7 +210,7 @@ function renderVideo() {
     // Playback is chunked and still being assembled — say so rather than
     // implying the shown clip is the whole recording.
     (_VID.pending
-      ? `<div class="mut" style="margin-bottom:8px;font-size:12px">▶ Full playback still processing…</div>`
+      ? `<div class="mut" style="margin-bottom:8px;font-size:12px">▶ ${esc(t('Full playback still processing…'))}</div>`
       : '') +
     `<div class="vp">` +
     `<video class="vp-video" playsinline src="${esc(mediaUrl(rel))}"></video>` +
