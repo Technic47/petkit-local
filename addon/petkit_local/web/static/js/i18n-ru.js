@@ -940,4 +940,17 @@ export const RU = {
     'не отдавать токен, который устройству нужен для отправки отладочного лога в PetKit',
   '{n} answered': '{n} отвечено',
   '{n} refused ({kind})': '{n} отклонено ({kind})',
+
+  // --- Log tab (UI chrome; log content stays verbatim) ---
+  'Cannot collect: {reason}.': 'Не удалось собрать: {reason}.',
+  'Collection is on. The device uploads on its own schedule — a reboot is the usual trigger.':
+    'Сбор включён. Устройство загружает логи по своему расписанию — обычно это перезапуск.',
+  'Copy this entry': 'Копировать эту запись',
+  'No device has debug log collection turned on.':
+    'Ни у одного устройства сбор отладочных логов не включён.',
+  'No line matches.': 'Нет подходящих строк.',
+  'Nothing to download yet': 'Пока нечего скачивать',
+  'last {n} requests': 'последние {n} запросов',
+  'no logs yet': 'логов пока нет',
+  '{n} of {total} lines': '{n} из {total} строк',
 };
