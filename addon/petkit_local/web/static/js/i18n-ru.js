@@ -729,4 +729,54 @@ export const RU = {
   'Screen Period': 'Период подсветки',
   'Shooting Period': 'Период съёмки',
   'Voice Undisturbed Period': 'Период тишины',
+
+  // --- AI / Pets tab ---
+  'Add mugshot': 'Добавить фото морды',
+  'Add one above, then give it a few mugshots. Until then the box records visits without saying who made them.':
+    'Добавьте питомца выше и дайте ему несколько фото морд. До тех пор лоток записывает визиты, не называя, кто именно.',
+  'Add pet': 'Добавить питомца',
+  'Asking PetKit and fetching the photos…': 'Спрашиваем PetKit и скачиваем фото…',
+  'Asks PetKit which pets this device recognises and downloads their reference photos. Each pet arrives under a new local id with PetKit’s own id bound to it, so events the box already recorded under that id get named too. Nothing is sent until you press the button.':
+    'Спрашивает у PetKit, каких питомцев распознаёт это устройство, и скачивает их эталонные фото. Каждый питомец заводится с новым локальным id, к которому привязывается собственный id PetKit, поэтому уже записанные под этим id события тоже получат имена. Ничего не отправляется, пока вы не нажмёте кнопку.',
+  'Assign to device': 'Привязать к устройству',
+  Bind: 'Привязать',
+  Bound: 'Привязано',
+  "Brings the mugshots across and names the history already recorded under PetKit's pet ids. Imported pets are called <code>PetKit pet &lt;id&gt;</code> — the name is not in the data a device receives, so rename them afterwards.":
+    'Переносит фото морд и называет историю, уже записанную под id питомцев PetKit. Импортированные питомцы называются <code>PetKit pet &lt;id&gt;</code> — имени в данных, которые получает устройство, нет, поэтому переименуйте их потом.',
+  'Click to rename': 'Нажмите, чтобы переименовать',
+  'Delete this pet, and every mugshot it has?': 'Удалить этого питомца и все его фото морд?',
+  'Give each cat up to {n} mugshots. The device downloads them and matches against them itself — more angles, better recognition.':
+    'Дайте каждому коту до {n} фото морд. Устройство скачивает их и сопоставляет само — больше ракурсов, лучше распознавание.',
+  Imported: 'Импортировано',
+  Mugshot: 'Фото',
+  Name: 'Имя',
+  'Name required': 'Укажите имя',
+  'No AI-capable device': 'Нет устройства с распознаванием',
+  'No pets yet': 'Питомцев пока нет',
+  'None of your devices does on-device recognition{names}. A device not on that list earns it by asking: the first time one requests face data we remember it, which is how the newer YumShare models are recognised despite sharing a codename with older ones that have no camera AI.':
+    'Ни одно из ваших устройств не распознаёт на месте.{names}. Устройство попадает в этот список само: как только оно впервые запросит данные морд, мы его запоминаем — так новые модели YumShare распознаются, несмотря на общее кодовое имя со старыми, у которых ИИ камеры нет.',
+  'Nothing new — PetKit lists no pets this device does not already have':
+    'Ничего нового — PetKit не сообщает о питомцах, которых у этого устройства ещё нет',
+  'On-device AI': 'ИИ на устройстве',
+  'Pet added': 'Питомец добавлен',
+  'Pet name': 'Имя питомца',
+  'Pet recognition is off': 'Распознавание питомцев выключено',
+  Pets: 'Питомцы',
+  'Recognise pets': 'Распознавать питомцев',
+  'Recognition is off on this device': 'Распознавание на этом устройстве выключено',
+  'Remove this mugshot?': 'Удалить это фото морды?',
+  'Remove this photo': 'Удалить это фото',
+  Renamed: 'Переименовано',
+  'Unrecognized identities': 'Нераспознанные идентичности',
+  "What this device's camera watches and listens for.":
+    'За чем следит камера этого устройства и что слушает.',
+  "Your box reported these pet ids, but they are not ours — it is still matching against mugshots cached from PetKit's cloud. Bind one to name its past events. Once the device picks up your own photos it reports our ids instead and this list empties by itself.":
+    'Ваш лоток сообщал об этих id питомцев, но они не наши — он всё ещё сопоставляет с фото морд, закэшированными из облака PetKit. Привяжите один, чтобы назвать его прошлые события. Когда устройство подхватит ваши фото, оно будет сообщать наши id, и этот список опустеет сам.',
+  'Your mugshots are kept, but nothing is matching against them. Turn <b>Recognise pets</b> back on above to manage them.':
+    'Ваши фото морд сохранены, но ничто по ним не сопоставляется. Включите <b>Распознавать питомцев</b> обратно выше, чтобы управлять ими.',
+  last: 'последний',
+  'no devices assigned': 'устройства не назначены',
+  '{n} of {m} mugshots': '{n} из {m} фото',
+  '{n} of {m} mugshots · full': '{n} из {m} фото · заполнено',
+  '{n} of {offered} photos': '{n} из {offered} фото',
 };
