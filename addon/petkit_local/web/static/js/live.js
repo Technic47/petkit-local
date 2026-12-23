@@ -292,7 +292,10 @@ async function expandCard(s, card) {
   s.timer = null;
   card.classList.add('big');
   const stage = card.querySelector('.live-stage');
-  stage.innerHTML = '<video class="live-video" autoplay playsinline muted></video>';
+  // The video itself carries the collapse action: clicking it toggles back
+  // to the snapshots, same as the ✕ Close button — full quality is not a
+  // dead end.
+  stage.innerHTML = `<video class="live-video" autoplay playsinline muted data-action="live-collapse" data-id="${esc(id)}"></video>`;
   stage.removeAttribute('data-action');
   stage.removeAttribute('data-id');
   const col = card.querySelector('[data-action="live-collapse"]');
