@@ -2083,9 +2083,14 @@ details.card > summary {
   font-size: 13px;
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Russian labels run longer than the English they translate, and
+     nowrap+ellipsis truncated them mid-phrase (half an action name reads as
+     a different action). Wrap to a second line instead, and give single-line
+     buttons a little height so rows do not jump between languages. */
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.35;
+  min-height: 42px;
 }
 .ctrl-btn:hover {
   border-color: var(--muted-foreground, rgba(127, 127, 127, 0.5));
