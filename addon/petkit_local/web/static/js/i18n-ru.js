@@ -722,4 +722,11 @@ export const RU = {
   work_continue: 'работа продолжена',
   work_start: 'работа начата',
   work_suspend: 'работа приостановлена',
+
+  // --- Schedules: weekdays, section names, schedule targets ---
+  'Cleaning Do Not Disturb': 'Не беспокоить во время уборки',
+  'Scheduled Cleaning & Deodorizing': 'Плановая уборка и дезодоризация',
+  'Screen Period': 'Период подсветки',
+  'Shooting Period': 'Период съёмки',
+  'Voice Undisturbed Period': 'Период тишины',
 };

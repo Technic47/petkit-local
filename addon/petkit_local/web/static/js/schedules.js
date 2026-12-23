@@ -131,7 +131,7 @@ function weekdayBar(id, target, repeats, idx) {
   const dat = ` data-id="${esc(id)}" data-target="${esc(target)}" data-idx="${esc(idx)}"`;
   return `<div class="sched-days">${WEEKDAYS.map(
     (name, i) =>
-      `<label class="${on.has(i + 1) ? 'on' : ''}"><input type="checkbox" ${on.has(i + 1) ? 'checked' : ''} data-change="sched-day" data-day="${i + 1}"${dat}><span>${esc(name)}</span></label>`,
+      `<label class="${on.has(i + 1) ? 'on' : ''}"><input type="checkbox" ${on.has(i + 1) ? 'checked' : ''} data-change="sched-day" data-day="${i + 1}"${dat}><span>${esc(tr(name))}</span></label>`,
   ).join('')}</div>`;
 }
 
@@ -288,7 +288,7 @@ function renderSchedules(d, sectionEntities) {
       // that shows up when you have changed something reads as one.
       const dat = ` data-id="${esc(d.id)}" data-target="${esc(t.target)}"`;
       return `<div class="sched${dirty ? ' dirty' : ''}">
-      <div class="sched-head"><span class="sched-name">${esc(t.name)}</span>
+      <div class="sched-head"><span class="sched-name">${esc(tr(t.name))}</span>
         ${
           dirty
             ? `<span class="sched-actions"><button class="act"${dat} data-action="sched-save">${esc(tr('Save'))}</button>
@@ -317,9 +317,9 @@ function renderSchedules(d, sectionEntities) {
       <p class="sub">${esc(tr('What the device is actually served. Also the only way to edit a shape the editor above does not know — nothing here rewrites a field it does not understand.'))}</p>
       ${texts
         .map(
-          e => `<div class="sched"><div class="sched-head"><span class="sched-name">${esc(e.name)}</span></div>
+          e => `<div class="sched"><div class="sched-head"><span class="sched-name">${esc(tr(e.name))}</span></div>
         <textarea class="sched-json" rows="4" data-id="${esc(d.id)}" data-key="${esc(e.key)}">${esc(typeof e.value === 'string' ? e.value : JSON.stringify(e.value ?? '', null, 2))}</textarea>
-        <button class="ghost act" data-action="save-schedule" data-id="${esc(d.id)}" data-key="${esc(e.key)}">${esc(tr('Save'))} ${esc(e.name)}</button></div>`,
+        <button class="ghost act" data-action="save-schedule" data-id="${esc(d.id)}" data-key="${esc(e.key)}">${esc(tr('Save'))} ${esc(tr(e.name))}</button></div>`,
         )
         .join('')}</details>`
         : ''
