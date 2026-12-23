@@ -802,4 +802,33 @@ export const RU = {
     'Включите <b>Захват трафика</b> в <a data-action="goto-tab" data-tab="setup">Сервис → Настройки</a>, чтобы начать запись в <code>{dir}</code>. Применяется сразу — никаких настроек и перезапусков.',
   delete: 'удалить',
   download: 'скачать',
+
+  // --- Patchers tab ---
+  '<b>Warning: firmware modification</b> — These patchers modify files on the device filesystem. This is done at your own risk. The authors are not responsible for any bricking, damage, loss of warranty, or other issues. Read each description carefully before applying.':
+    '<b>Предупреждение: изменение прошивки</b> — Эти патчеры изменяют файлы в файловой системе устройства. Делаете на свой страх и риск. Авторы не ответственны за «окирпичивание», повреждения, потерю гарантии или другие проблемы. Внимательно читайте каждое описание перед применением.',
+  'All patches are stored on the writable /system partition (jffs2). The read-only /app partition (squashfs) is never modified. Removing a patch just deletes the files from /system and reboots — the device returns to stock firmware.':
+    'Все патчи хранятся на записываемом разделе /system (jffs2). Раздел только для чтения /app (squashfs) никогда не изменяется. Удаление патча просто удаляет файлы из /system и перезагружает устройство — оно возвращается к стоковой прошивке.',
+  Apply: 'Применить',
+  'Apply "{name}" to this device?\n\nThis modifies the device firmware. Make sure you understand what it does. Proceed?':
+    'Применить «{name}» к этому устройству?\n\nЭто изменяет прошивку устройства. Убедитесь, что понимаете, что оно делает. Продолжить?',
+  'Applying {name}...': 'Применение {name}...',
+  'Checked on the device before anything is written. The exact requirement is measured at apply time and is usually smaller.':
+    'Проверяется на устройстве перед записью. Точное требование измеряется при применении и обычно меньше.',
+  'Connect a device first, then come back to apply patches.':
+    'Сначала подключите устройство, затем вернитесь сюда, чтобы применить патчи.',
+  'Device IP unknown — wait for a state_report before patching.':
+    'IP устройства неизвестен — подождите state_report перед применением патчей.',
+  'MQTT connected': 'MQTT подключён',
+  'No devices connected': 'Устройства не подключены',
+  'Patchers are only available for the Linux models (T5, T6, T7, D4H, D4SH, W7H). This device uses a different platform.':
+    'Патчеры доступны только для Linux-моделей (T5, T6, T7, D4H, D4SH, W7H). Это устройство — другая платформа.',
+  'Public key': 'Публичный ключ',
+  Remove: 'Удалить',
+  'Remove "{name}" from this device?\n\nThe device will reboot.':
+    'Удалить «{name}» с этого устройства?\n\nУстройство перезагрузится.',
+  'Removing...': 'Удаление...',
+  'Starting...': 'Запуск...',
+  applied: 'применён',
+  'needs ~{size} free on /system': 'нужно ~{size} свободно на /system',
+  'not applied': 'не применён',
 };
