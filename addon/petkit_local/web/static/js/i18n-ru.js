@@ -831,4 +831,113 @@ export const RU = {
   applied: 'применён',
   'needs ~{size} free on /system': 'нужно ~{size} свободно на /system',
   'not applied': 'не применён',
+
+  // --- Service tab (setup) ---
+  'Accept-all is fine for a trusted LAN; strict enforces the Aliyun HMAC-SHA256 sign.':
+    'Для доверенной LAN «принимаем всё» — нормально; строгий режим требует подписи Aliyun HMAC-SHA256.',
+  'Block OTA push <span class="badge warn">firmware guard</span>':
+    'Блокировать OTA-push <span class="badge warn">защита прошивки</span>',
+  'Block log upload <span class="badge warn">privacy</span>':
+    'Блокировать загрузку логов <span class="badge warn">приватность</span>',
+  'Block run_cmd <span class="badge warn">RCE guard</span>':
+    'Блокировать run_cmd <span class="badge warn">защита RCE</span>',
+  'Blocked attempts': 'Заблокированные попытки',
+  'Bound at startup — set these in the <b>Configuration</b> tab, then restart.':
+    'Привязывается при запуске — задай их на вкладке <b>Конфигурация</b>, затем перезапусти.',
+  Connection: 'Соединение',
+  'DNS for upstream lookups': 'DNS для резолва вышестоящего сервера',
+  'Device logs': 'Логи устройства',
+  Endpoint: 'Эндпоинт',
+  'Events (history)': 'События (история)',
+  'Forwarded <b>{n}</b> calls': 'Перенаправлено <b>{n}</b> вызовов',
+  'Guards for proxy mode — inactive until it is on.':
+    'Защиты режима прокси — неактивны, пока он выключен.',
+  'Health photos': 'Фото здоровья',
+  'Hide settings and server features — the panel keeps only the daily-use surface':
+    'скрыть настройки и серверные функции — в панели остаётся только повседневный интерфейс',
+  'How long to keep the record of instructions the real cloud sent that we refused. Rows are tiny and rare, so a long window costs almost nothing and is worth having if you ever need to show what happened.':
+    'Как долго хранить записи инструкций, которые настоящая облачная платформа прислала, а мы отказались выполнить. Строки крошечные и редкие, поэтому длинное окно почти ничего не стоит — и оно того стоит, если вдруг нужно показать, что происходило.',
+  'Instructions the real PetKit cloud sent that this app refused to pass on to your device. Kept in the database, so this list outlives a restart.':
+    'Инструкции, которые настоящая облачная платформа PetKit прислала, а это приложение отказалось передавать твоим устройствам. Хранятся в базе, поэтому список переживает перезапуск.',
+  'Keep recording locally': 'Продолжать запись локально',
+  'Max age (days)': 'Макс. возраст (дней)',
+  'Max size (MB)': 'Макс. размер (МБ)',
+  'Media Retention': 'Хранение медиа',
+  'Media → real OSS': 'Медиа → настоящий OSS',
+  'No calls forwarded yet — the device polls every ~10s.':
+    'Пока ничего не перенаправлено — устройство опрашивает каждые ~10 с.',
+  "No global setting — every device is handed our own broker (derived from the API URL host). A patched <code>ctrl</code> connects over MQTT; an unpatched one simply heartbeats over HTTP (it does not crash). Commands fall back to the HTTP heartbeat when there's no live MQTT session.":
+    'Общей настройки нет — каждому устройству выдаётся наш собственный брокер (выводится из хоста API URL). Пропатченный <code>ctrl</code> подключается по MQTT; непатченный просто стучится heartbeat’ом по HTTP (не падает). Команды откатываются на HTTP-heartbeat, когда нет живой MQTT-сессии.',
+  'Only used to find the server above. Leave empty unless your router or Pi-hole points PetKit’s names at this app — then it would point them here for us too, and proxy mode would reach itself instead of the cloud.':
+    'Используется только чтобы найти сервер выше. Оставь пустым, если твой роутер или Pi-hole не направляет имена PetKit на это приложение — тогда он направил бы их сюда же и для нас, и режим прокси стучался бы сам в себя вместо облака.',
+  'Over the size cap, the oldest files go first; past the age cap they go regardless of size. The sweep runs about every 10 minutes. Leave a field blank for no cap — 0 also means no cap, not "delete everything".':
+    'При превышении лимита размера самые старые файлы удаляются первыми; по лимиту возраста — независимо от размера. Очистка запускается примерно каждые 10 минут. Пустое поле — без лимита; 0 тоже значит без лимита, а не «удалить всё».',
+  Payload: 'Полезная нагрузка',
+  'Proxy mode': 'Режим прокси',
+  'Proxy mode and capture live here and nowhere else — they are not configuration options. Both apply immediately and survive a restart.':
+    'Режим прокси и захват живут только здесь — это не конфигурационные опции. Оба применяются сразу и переживают перезапуск.',
+  'Removed from the cloud’s replies:': 'Убрано из ответов облака:',
+  'Retention saved': 'Настройки хранения сохранены',
+  'Save retention settings': 'Сохранить настройки хранения',
+  Settings: 'Настройки',
+  'Standalone client mode': 'Автономный клиентский режим',
+  'TLS cert': 'TLS-сертификат',
+  'The URL a device calls. Most models take it over Bluetooth from the Provision tab; the oldest, which have no Bluetooth setup, need a DNS redirect.':
+    'URL, который вызывает устройство. Большинство моделей получают его по Bluetooth со вкладки «Подключение»; у самых старых, без Bluetooth-настройки, нужен DNS-редирект.',
+  'The cloud is refusing every session-bearing call — expected once this app has taken the device over, since the session it presents is one we issued. The device is served our own answers throughout.':
+    'Облако отклоняет каждый вызов с сессией — это ожидаемо, когда приложение перехватило устройство: представляемая сессия выдана нами. Устройство всё время получает наши ответы.',
+  'The code actually running. If an update did not take effect this still shows the old number, which is the quickest way to tell a stale build from a real bug.':
+    'Код, который действительно запущен. Если обновление не применилось, здесь всё равно будет старый номер — самый быстрый способ отличить устаревшую сборку от настоящей ошибки.',
+  'The self-signed certificate the broker presents. "missing" means the file named by cert_path is not there, and a device that expects TLS will not connect.':
+    'Самозаподписанный сертификат, который предъявляет брокер. «отсутствует» значит, что файла по пути cert_path нет, и устройство, ожидающее TLS, не подключится.',
+  'This is the connection to HOME ASSISTANT\'s broker, not the one your devices talk to — a device can be perfectly healthy while this is down, and vice versa. "disabled" means publishing was switched off (no ha_mqtt_host, or --no-ha), which is a valid way to run.':
+    'Это соединение с брокером HOME ASSISTANT, а не то, с чем говорят твои устройства — устройство может быть полностью здорово, пока это лежит, и наоборот. «выключено» значит, что публикация отключена (нет ha_mqtt_host или --no-ha) — это валидный способ работы.',
+  'Thumbnail cache': 'Кэш миниатюр',
+  Timelapses: 'Таймлапсы',
+  'Traffic capture': 'Захват трафика',
+  'Upstream MQTT bridge': 'Мост MQTT к облаку',
+  'Upstream server': 'Вышестоящий сервер',
+  Version: 'Версия',
+  'Waste photos': 'Фото отходов',
+  What: 'Что',
+  When: 'Когда',
+  'Whether entities are reaching Home Assistant right now.':
+    'Дой ли сущности до Home Assistant прямо сейчас.',
+  'accept-all': 'принимаем всё',
+  'also bridge the device’s MQTT session to the real Aliyun broker':
+    'также мостить MQTT-сессию устройства к настоящему брокеру Aliyun',
+  'answer the OTA endpoints locally; drop firmware images found elsewhere':
+    'отвечать на OTA-эндпоинты локально; отбрасывать образы прошивки, обнаруженные в других местах',
+  automatic: 'автоматически',
+  'broker address': 'адрес брокера',
+  'credential swap': 'подмена учётных данных',
+  'custom…': 'свой…',
+  down: 'недоступен',
+  'empty = system resolver': 'пусто = системный резолвер',
+  'firmware push': 'push прошивки',
+  'forward every device request to the real PetKit cloud and answer with its reply':
+    'перенаправлять каждый запрос устройства в настоящее облако PetKit и отвечать его ответом',
+  'ignore the cloud’s subscription window and tell the camera its storage is active — a lapsed PetKit plan otherwise stops recording with no error anywhere':
+    'игнорировать окно подписки облака и говорить камере, что её хранилище активно — иначе истёкший план PetKit останавливает запись без единой ошибки',
+  'let the device upload recordings to PetKit instead of us — nothing lands locally':
+    'позволить устройству загружать записи в PetKit вместо нас — локально ничего не сохраняется',
+  'log upload': 'загрузка логов',
+  'media upload': 'загрузка медиа',
+  missing: 'отсутствует',
+  present: 'присутствует',
+  publishing: 'публикует',
+  'read-only — running outside Home Assistant': 'только чтение — запуск вне Home Assistant',
+  'record HTTP + MQTT to JSONL (see Capture tab)':
+    'записывать HTTP + MQTT в JSONL (см. вкладку «Захват»)',
+  'restart to change': 'изменится после перезапуска',
+  'server address': 'адрес сервера',
+  'shell command': 'shell-команда',
+  'strict HMAC': 'строгий HMAC',
+  'strip shell commands the cloud tries to run on the device':
+    'убирать shell-команды, которые облако пытается выполнить на устройстве',
+  timezone: 'часовой пояс',
+  'withhold the token the device needs to send its debug log to PetKit':
+    'не отдавать токен, который устройству нужен для отправки отладочного лога в PetKit',
+  '{n} answered': '{n} отвечено',
+  '{n} refused ({kind})': '{n} отклонено ({kind})',
 };
