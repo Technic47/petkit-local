@@ -1,5 +1,6 @@
 """The camera sidecar: config generation, the probe, and the child process."""
 import asyncio
+import time
 
 import pytest
 from aiohttp import web
@@ -206,6 +207,7 @@ async def test_probing_continues_while_go2rtc_runs_with_nobody_watching(tmp_path
     'process alive' as 'connection held' would suspend probing forever, and a
     device that quietly stopped serving would keep its URL advertised."""
     calls = []
+    monkeypatch.setattr(g, "PROBE_RETRY_DELAY_SECONDS", 0.0)
 
     async def counting(ip, *a, **kw):
         calls.append(ip)
@@ -221,8 +223,94 @@ async def test_probing_continues_while_go2rtc_runs_with_nobody_watching(tmp_path
     s._proc = _Alive()
 
     await s.refresh_probes()
-    assert calls == ["192.0.2.10"]
+    # Two calls: the retry after the cooldown is what separates a refused
+    # connection from a dead camera before a negative verdict is recorded.
+    assert calls == ["192.0.2.10", "192.0.2.10"]
     assert g.STREAM_AVAILABLE not in d.state
+
+
+async def test_a_transient_failure_is_retried_before_it_blacks_out_the_card(tmp_path, monkeypatch):
+    """The incident this encodes: a probe landing in tserver's cooldown
+    (viewer just left, or our own previous probe just ended) removed
+    `streamAvailable` for the full ten-minute positive TTL — the live card
+    vanished, a container restart did not bring it back, and it read as a
+    dead camera while the device served fine. One retry after the cooldown
+    separates the refused connection from the dead one."""
+    monkeypatch.setattr(g, "PROBE_RETRY_DELAY_SECONDS", 0.0)
+    answers = iter([False, True])
+
+    async def flaky(ip, *a, **kw):
+        return next(answers)
+
+    async def nobody(self):
+        return set()
+
+    monkeypatch.setattr(g, "probe_stream", flaky)
+    monkeypatch.setattr(g.Go2rtc, "_watched_streams", nobody)
+    d = _cam()
+    s = _sidecar(_registry(d), tmp_path)
+    s._proc = _Alive()
+
+    await s.refresh_probes()
+    assert d.state.get(g.STREAM_AVAILABLE) is True
+    _, verdict = s._probes[d.petkit_id]
+    assert verdict is True
+
+
+async def test_a_confirmed_failure_uses_the_short_negative_ttl(tmp_path, monkeypatch):
+    """Two failures in a row ARE a verdict — but a negative one is re-asked
+    on the minute, not the ten-minute positive TTL, so a camera that comes
+    back (the watchdog restarts tserver, a cooldown clears) is served again
+    promptly instead of after a quarter of an hour of retries."""
+    monkeypatch.setattr(g, "PROBE_RETRY_DELAY_SECONDS", 0.0)
+
+    async def dead(ip, *a, **kw):
+        return False
+
+    async def nobody(self):
+        return set()
+
+    monkeypatch.setattr(g, "probe_stream", dead)
+    monkeypatch.setattr(g.Go2rtc, "_watched_streams", nobody)
+    d = _cam()
+    s = _sidecar(_registry(d), tmp_path)
+    s._proc = _Alive()
+
+    before = time.monotonic()
+    await s.refresh_probes()
+    assert g.STREAM_AVAILABLE not in d.state
+    deadline, verdict = s._probes[d.petkit_id]
+    assert verdict is False
+    assert deadline - before <= g.PROBE_NEGATIVE_TTL_SECONDS + 1
+    assert deadline - before < g.PROBE_TTL_SECONDS
+
+
+async def test_a_viewer_who_attaches_mid_probe_does_not_earn_a_negative_verdict(tmp_path, monkeypatch):
+    """The busy set is fetched BEFORE the probe runs. A viewer who attaches
+    during it would otherwise earn a negative verdict — and the reconcile
+    that follows restarts go2rtc and drops their live stream with it. A
+    stream go2rtc is serving right now cannot be down: the verdict stays
+    alone and the next pass asks again."""
+    monkeypatch.setattr(g, "PROBE_RETRY_DELAY_SECONDS", 0.0)
+
+    async def dead(ip, *a, **kw):
+        return False
+
+    polls = {"n": 0}
+
+    async def busy_only_after_the_probe(self):
+        polls["n"] += 1
+        return set() if polls["n"] == 1 else {"1"}
+
+    monkeypatch.setattr(g, "probe_stream", dead)
+    monkeypatch.setattr(g.Go2rtc, "_watched_streams", busy_only_after_the_probe)
+    d = _cam()
+    s = _sidecar(_registry(d), tmp_path)
+    s._proc = _Alive()
+
+    await s.refresh_probes()
+    assert d.state.get(g.STREAM_AVAILABLE) is True
+    assert not s._probes, "an inconclusive probe must not record a verdict"
 
 
 async def test_an_unreachable_go2rtc_api_suspends_probing_rather_than_guessing(tmp_path, monkeypatch):
@@ -234,6 +322,8 @@ async def test_an_unreachable_go2rtc_api_suspends_probing_rather_than_guessing(t
 
 
 async def test_a_failed_probe_clears_a_previous_yes(tmp_path, monkeypatch):
+    monkeypatch.setattr(g, "PROBE_RETRY_DELAY_SECONDS", 0.0)
+
     async def gone(ip, *a, **kw):
         return False
 

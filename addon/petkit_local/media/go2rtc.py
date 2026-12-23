@@ -103,8 +103,28 @@ def lan_ip(toward: str) -> str:
 #: state, so this is polled rather than subscribed to.
 SUPERVISE_INTERVAL_SECONDS = 30.0
 
-#: How long a probe result is trusted. Long on purpose — see `probe_stream`.
+#: How long a POSITIVE probe result is trusted. Long on purpose — probing
+#: costs one of the device's connections, and tserver only reliably has one.
 PROBE_TTL_SECONDS = 600.0
+
+#: How long a NEGATIVE verdict is trusted — deliberately an order of
+#: magnitude shorter. One failed probe used to black out the live card for
+#: the full positive TTL: the card vanishes (`livecard` renders nothing
+#: without a stream URL), a container restart does not bring it back (the
+#: next probe may itself land in another bad window), and it reads as a
+#: dead camera while the device serves fine. 60 s re-asks on a human
+#: timescale and stays cheap — a failed probe costs one refused connection,
+#: which tserver shrugs off.
+PROBE_NEGATIVE_TTL_SECONDS = 60.0
+
+#: How long to wait before retrying a failed probe. tserver needs seconds
+#: between connections (measured: back-to-back opens fail, opens six
+#: seconds apart all succeed — the same number the frontend cooldown uses,
+#: live.js COOLDOWN_MS). A probe landing right after the producer dropped,
+#: or right after our own previous probe, is refused — that is a cooldown,
+#: not a dead camera. Seven is the measured six plus a margin, for the same
+#: reason the frontend's comment says a second early reproduces the failure.
+PROBE_RETRY_DELAY_SECONDS = 7.0
 
 #: The first bytes of an FLV file. An open port is NOT evidence of a stream, so
 #: this signature is what the probe actually requires.
@@ -340,12 +360,26 @@ class Go2rtc:
             return set(self.desired_streams())
         return {name for name, info in (streams or {}).items() if (info or {}).get("consumers")}
 
+    async def _probe_camera(self, ip: str) -> bool:
+        """Probe once, and once more after the cooldown if the first fails.
+
+        A failed probe is ambiguous: the camera may genuinely be down, or
+        tserver may simply still be cooling down from the connection that
+        just closed (a viewer left, our own previous probe ended). The
+        retry after PROBE_RETRY_DELAY_SECONDS separates the two; only two
+        failures in a row count as a verdict.
+        """
+        if await probe_stream(ip):
+            return True
+        await asyncio.sleep(PROBE_RETRY_DELAY_SECONDS)
+        return await probe_stream(ip)
+
     async def refresh_probes(self) -> None:
         """Re-probe cameras whose verdict has expired.
 
         A device being watched right now is skipped: go2rtc holds its only
-        connection, and a probe would take the slot and come back saying there
-        is no stream.
+        connection, and a probe would take the slot and come back saying
+        there is no stream.
         """
         busy = await self._watched_streams() if self.running else set()
         now = time.monotonic()
@@ -360,8 +394,19 @@ class Go2rtc:
             deadline, _ = self._probes.get(device.petkit_id, (0.0, False))
             if deadline > now:
                 continue
-            available = await probe_stream(ip)
-            self._probes[device.petkit_id] = (now + PROBE_TTL_SECONDS, available)
+            available = await self._probe_camera(ip)
+            if not available and self.running:
+                # The busy set above was fetched BEFORE the probe ran. A
+                # viewer who attached during it would otherwise earn a
+                # negative verdict — and the reconcile that follows
+                # restarts go2rtc and drops their stream with it. A stream
+                # go2rtc is serving right now cannot be down: leave the
+                # verdict alone and let the next pass ask again.
+                if stream_name(device) in await self._watched_streams():
+                    continue
+            ttl = (PROBE_TTL_SECONDS if available
+                   else PROBE_NEGATIVE_TTL_SECONDS)
+            self._probes[device.petkit_id] = (now + ttl, available)
             if available:
                 device.state[STREAM_AVAILABLE] = True
             else:

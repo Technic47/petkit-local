@@ -8,6 +8,8 @@
 //              tables, the document listeners, and the section registry
 //   format     one entity value, rendered the way Home Assistant renders it
 //   help       the `?` chips and their popover
+//   i18n       t()/tPlural() over the Russian dictionary; the language is a
+//              per-browser preference switched in Setup → Settings
 //   nav        the tab bar; each tab's loader lives in its own module
 //   devices    the device panels, their state, and the refresh scheduler
 //   entities   entityTable / controlRow — the rows a panel is built from
@@ -17,6 +19,7 @@
 //   ws         the WebSocket that drives every live refresh
 //   capture · setup · patchers · provision   one tab each
 //   timeline   the day view; media  the thumbnails, player and gallery
+//   stats      the Stats tab: per-day, per-pet charts over the event history
 //   live       the Watch-live button on a device card and its modal player
 //   pets       the AI/Pets tab; cropper  the mugshot cropper it opens
 //
@@ -35,7 +38,8 @@ import { connectWS } from './ws.js';
 // Imported for their side effects: each one registers its handlers into the
 // delegation table and binds whatever listeners it owns.
 import './help.js';
-import './nav.js';
+import './i18n.js';
+import { applyClientMode } from './nav.js';
 import './commands.js';
 import './schedules.js';
 import './log.js';
@@ -44,6 +48,7 @@ import './setup.js';
 import './patchers.js';
 import './provision.js';
 import './timeline.js';
+import './stats.js';
 import './media.js';
 import './live.js';
 import './pets.js';
@@ -76,6 +81,7 @@ async function checkPageIsCurrent() {
 }
 onAction('reload-panel', () => location.reload());
 
+applyClientMode();
 loadDevices();
 connectWS();
 checkPageIsCurrent();

@@ -42,8 +42,13 @@
   --bad: #ef4444;
   --warn: #f59e0b;
 }
+/* Dark theme. Two selectors on purpose: the media query is "the OS says dark
+   and nothing overrides it" ('system' in the nav bar's picker leaves no
+   data-theme attribute at all), the attribute rule is "the picker says dark".
+   Keep the two variable lists in sync. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
     --bg: #0f1216;
     --card: #1a1e24;
     --card2: #20262d;
@@ -51,6 +56,20 @@
     --mut: #9aa4b2;
     --line: #2a2f36;
   }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0f1216;
+  --card: #1a1e24;
+  --card2: #20262d;
+  --fg: #e6e8eb;
+  --mut: #9aa4b2;
+  --line: #2a2f36;
+}
+/* Forcing light has to say so too: the base declares "light dark", which
+   lets native widgets follow the OS even while the palette is pinned. */
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 /* ==== BASE ==== */
 * {
@@ -124,6 +143,11 @@ nav button.on {
   border: 1px solid var(--line);
   color: var(--mut);
   white-space: nowrap;
+}
+button.pill {
+  cursor: pointer;
+  background: none;
+  font-family: inherit;
 }
 .pill.ok {
   color: var(--ok);
@@ -2010,4 +2034,302 @@ img.live-video {
   flex: 1;
   min-height: 0;
   border-radius: 0;
+}
+
+/* Device-panel sections: a card whose title folds. The summary wears the old
+   <h3> look so the panel reads the same open or shut; the browser's own ▸
+   marker is the affordance that it folds. */
+details.card > summary {
+  font-size: 1.17em;
+  font-weight: bold;
+  margin: 0 0 10px;
+  cursor: pointer;
+}
+
+/* The Actions grid: chunky tiles instead of a wrapped row of small buttons. */
+.act-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.act-grid .act {
+  padding: 12px 14px;
+  font-size: 14px;
+  text-align: center;
+}
+
+/* Controls as buttons: neutral when off, green when on. The picker is the
+   "choose, or type a value" popover for number/time/select entities. */
+.ctrl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+}
+.ctrl-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.ctrl-btn {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  /* Russian labels run longer than the English they translate, and
+     nowrap+ellipsis truncated them mid-phrase (half an action name reads as
+     a different action). Wrap to a second line instead, and give single-line
+     buttons a little height so rows do not jump between languages. */
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.35;
+  min-height: 42px;
+}
+.ctrl-btn:hover {
+  border-color: var(--muted-foreground, rgba(127, 127, 127, 0.5));
+}
+.ctrl-btn.on {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: rgba(22, 163, 74, 0.55);
+  color: rgb(22, 163, 74);
+}
+.ctrl-pop {
+  position: absolute;
+  z-index: 40;
+  min-width: 160px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--card, #1e1e1e);
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.ctrl-opt {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.ctrl-opt:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+.ctrl-pop .ctrl-in {
+  width: 120px;
+}
+
+/* The inline live block: a small snapshot preview that expands in place. */
+.live-card {
+  position: relative;
+}
+.live-stage-slot {
+  min-height: 180px;
+  border-radius: 10px;
+  background: #000;
+}
+.live-card .live-stage {
+  position: relative;
+  cursor: pointer;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #000;
+}
+.live-card.big .live-stage {
+  cursor: default;
+}
+.live-card .live-video {
+  display: block;
+  width: 100%;
+  height: 180px;
+  object-fit: contain;
+  background: #000;
+}
+.live-card.big .live-video {
+  height: 420px;
+}
+.live-card-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+/* Standalone client mode: hide, do not disable. Everything the server side
+   owns steps aside; the daily-use surface — devices, timeline, AI/Pets, log,
+   setup — stays. The sections are the dev-sec markers from the panel's
+   collapsible cards, so this costs no render logic. */
+body.simple-mode [data-tab='provision'],
+body.simple-mode [data-tab='capture'],
+body.simple-mode [data-tab='patchers'] {
+  display: none;
+}
+body.simple-mode [data-sec='state'],
+body.simple-mode [data-sec='mediacaps'],
+body.simple-mode [data-sec='debuglog'],
+body.simple-mode [data-sec='ble'],
+body.simple-mode [data-sec='camera'],
+body.simple-mode [data-sec='deferred'],
+body.simple-mode [data-sec='sounds'],
+body.simple-mode [data-sec='diag'],
+body.simple-mode [data-sec='danger'],
+body.simple-mode [data-sec='raw'],
+body.simple-mode [data-sec='notshown'],
+body.simple-mode [data-sec='unknown'] {
+  display: none;
+}
+body.simple-mode [data-sec='info'] [data-k]:not([data-basic]) {
+  display: none;
+}
+
+/* ---- Stats tab ---- */
+.stats-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.stats-toolbar select {
+  margin-left: 6px;
+}
+.stats-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.stats-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--mut);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.stats-totals {
+  margin: 4px 0 12px;
+}
+.stats-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px;
+}
+.stat-chart h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.stat-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.stat-svg text {
+  fill: var(--mut);
+  /* REAL pixels: the SVG is drawn 1:1 at the container's measured size (no
+     viewBox scaling), so this is 12px on screen at any chart width — the
+     old 10 viewBox units rendered at ~5px in a grid cell. */
+  font-size: 12px;
+}
+.stat-chart {
+  cursor: pointer;
+}
+.stat-chart.big {
+  grid-column: 1 / -1;
+}
+.stat-chart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.stat-chart-head h3 {
+  margin: 0;
+}
+.stat-chart-head select {
+  font-size: 12px;
+  max-width: 46%;
+}
+.stat-weight {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+}
+.stat-svg .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.chart-empty {
+  color: var(--mut);
+  font-size: 13px;
+  padding: 24px 0;
+  text-align: center;
+}
+.stats-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.stats-legend .dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.stats-settings {
+  margin-top: 14px;
+}
+.stats-settings h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.stats-settings label.sub {
+  display: block;
+  margin: 8px 0;
+}
+.stats-settings select {
+  margin-left: 6px;
+}
+body.simple-mode .stats-settings {
+  display: none;
+}
+.stats-tip {
+  position: fixed;
+  z-index: 60;
+  display: none;
+  background: var(--card2);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+.stats-tip .tip-sub {
+  display: block;
+  color: var(--mut);
+  font-size: 11px;
 }

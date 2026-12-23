@@ -267,3 +267,39 @@ class PetFace(Base):
     pet_id: Mapped[int] = mapped_column(Integer, nullable=False)
     photo_path: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[float] = mapped_column(REAL, nullable=False)
+
+
+class StatsDaily(Base):
+    """One day of per-pet aggregates — the Stats tab's persisted storage.
+
+    The Stats tab derives its charts from raw events at query time (the
+    `events/sessions.py` grouping, so a chart can never disagree with the
+    Timeline) and persists every day it computes into this table. That gives
+    the "statistics retention" setting real storage to limit: pruning here
+    never touches the event history the Timeline reads.
+
+    Keyed (day, pet_id). `pet_id` 0 is the unattributed bucket — visits the
+    device's NPU matched to nobody, which is the bulk of a box that has not
+    downloaded enough faces yet. `day` is an integer day INDEX (local epoch //
+    86400, shifted by the server's UTC offset), not a timestamp, so one local
+    calendar day is one integer and the retention prune is a single compare.
+    """
+
+    __tablename__ = "stats_daily"
+    __table_args__ = (
+        Index("uq_stats_daily", "day", "pet_id", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, nullable=True)
+    day: Mapped[int] = mapped_column(Integer, nullable=False)
+    pet_id: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    visits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    visit_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    weight_min: Mapped[float | None] = mapped_column(REAL)
+    weight_max: Mapped[float | None] = mapped_column(REAL)
+    weight_last: Mapped[float | None] = mapped_column(REAL)
+    alerts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    faults: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cleanings: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    seen: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[float] = mapped_column(REAL, nullable=False)

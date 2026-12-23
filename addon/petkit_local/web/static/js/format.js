@@ -1,9 +1,10 @@
 import { esc } from './core.js';
+import { t } from './i18n.js';
 
 function fmtVal(v) {
   if (v === null || v === undefined) return '<span class="mut">—</span>';
-  if (v === true) return 'on';
-  if (v === false) return 'off';
+  if (v === true) return t('on');
+  if (v === false) return t('off');
   if (typeof v === 'object') return '<code>' + esc(JSON.stringify(v)) + '</code>';
   return esc(v);
 }
@@ -18,10 +19,10 @@ function fmtDuration(sec) {
   const d = Math.floor(n / 86400),
     h = Math.floor((n % 86400) / 3600),
     m = Math.floor((n % 3600) / 60);
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${m}m`;
-  if (m) return `${m}m`;
-  return `${Math.floor(n)}s`;
+  if (d) return `${d}${t('d')} ${h}${t('h')}`;
+  if (h) return `${h}${t('h')} ${m}${t('m')}`;
+  if (m) return `${m}${t('m')}`;
+  return `${Math.floor(n)}${t('s')}`;
 }
 
 // One entity's value, rendered the way Home Assistant renders it. The panel used
@@ -37,9 +38,10 @@ function fmtEntityValue(e) {
     const i = vals.findIndex(x => String(x) === String(v));
     // An unmapped value stays visible as its raw self, matching
     // `_enum_sensor_value_template`: blanking it would hide a real state.
-    if (i >= 0) return esc(e.options[i]);
+    if (i >= 0) return esc(t(e.options[i]));
   }
-  if (e.component === 'binary_sensor') return v === 0 || v === '0' || v === false ? 'off' : 'on';
+  if (e.component === 'binary_sensor')
+    return v === 0 || v === '0' || v === false ? t('off') : t('on');
   // These two carry their own units ("1d 15h", a formatted date), so the raw
   // unit must NOT be appended or they read "1d 15h s".
   if (e.device_class === 'duration' && e.unit === 's') {
@@ -47,6 +49,18 @@ function fmtEntityValue(e) {
     if (pretty) return esc(pretty);
   }
   if (e.device_class === 'timestamp') return esc(fmtDateTime(v));
+  // errorMsg is a comma-joined list of decoded fault labels (state_parsers),
+  // never one dictionary key — translate it part by part. Families without
+  // an ERROR_FLAGS table send raw flag names, which pass through untouched.
+  if (e.key === 'errorMsg' && typeof v === 'string' && v)
+    return (
+      esc(
+        v
+          .split(', ')
+          .map(part => t(part))
+          .join(', '),
+      ) + unit
+    );
   return fmtVal(v) + unit;
 }
 

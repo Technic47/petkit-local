@@ -1,5 +1,6 @@
 import { api, esc, toast } from './core.js';
 import { onAction } from './delegate.js';
+import { t } from './i18n.js';
 
 // ---------------- BLE provisioning (Web Bluetooth) ----------------
 //
@@ -77,7 +78,7 @@ function tzOptions(selected) {
       (isSel ? ' selected' : '') +
       '>' +
       esc(label) +
-      (isSel ? ' — detected' : '') +
+      (isSel ? ' ' + esc(t('— detected')) : '') +
       '</option>';
   }
   return html;
@@ -139,22 +140,27 @@ async function loadProvision() {
 function provisionWarning(hasBt, secure) {
   const HOSTED = 'https://petkit.2442.pl';
   const hosted =
-    ' Or use the hosted provisioning page at <a href="' +
-    HOSTED +
-    '" target="_blank"><code>' +
-    HOSTED +
-    '</code></a>, which runs entirely in your browser and talks to the device over Bluetooth — it never sees your Wi-Fi password.';
+    ' ' +
+    t(
+      'Or use the hosted provisioning page at <a href="{url}" target="_blank"><code>{url}</code></a>, which runs entirely in your browser and talks to the device over Bluetooth — it never sees your Wi-Fi password.',
+      { url: HOSTED },
+    );
   if (!secure)
     return {
       card:
-        '⚠ Web Bluetooth only works on a <b>secure page</b>, and this one is plain HTTP. Serve Home Assistant over HTTPS with your own certificate — provisioning then works from this tab, Ingress included. You will need <b>Chrome or Edge</b> as well; a plain-HTTP page cannot tell whether you have one, because the browser hides Web Bluetooth entirely until the page is secure.' +
-        hosted,
-      tooltip: 'Web Bluetooth needs a secure page, and this one is plain HTTP. See the note above.',
+        t(
+          '⚠ Web Bluetooth only works on a <b>secure page</b>, and this one is plain HTTP. Serve Home Assistant over HTTPS with your own certificate — provisioning then works from this tab, Ingress included. You will need <b>Chrome or Edge</b> as well; a plain-HTTP page cannot tell whether you have one, because the browser hides Web Bluetooth entirely until the page is secure.',
+        ) + hosted,
+      tooltip: t(
+        'Web Bluetooth needs a secure page, and this one is plain HTTP. See the note above.',
+      ),
     };
   if (!hasBt)
     return {
-      card: "⚠ Web Bluetooth is only in <b>Chrome/Edge</b> (desktop or Android). Firefox, Safari and iOS can't provision.",
-      tooltip: 'This browser has no Web Bluetooth. Use Chrome or Edge, on desktop or Android.',
+      card: t(
+        "⚠ Web Bluetooth is only in <b>Chrome/Edge</b> (desktop or Android). Firefox, Safari and iOS can't provision.",
+      ),
+      tooltip: t('This browser has no Web Bluetooth. Use Chrome or Edge, on desktop or Android.'),
     };
   return { card: '', tooltip: '' };
 }
@@ -211,7 +217,9 @@ function provisionUrlWarning(value) {
   // not be shown a stopped form.
   if (/\.local(?=[:/]|$)/i.test(value || '')) {
     out.push(
-      "⚠ The apiServers URL uses a <code>.local</code> mDNS host — most embedded PetKit devices can't resolve mDNS. Use your HA host's <b>IP</b> instead (e.g. <code>http://&lt;ha-host-ip&gt;/6/</code>).",
+      t(
+        "⚠ The apiServers URL uses a <code>.local</code> mDNS host — most embedded PetKit devices can't resolve mDNS. Use your HA host's <b>IP</b> instead (e.g. <code>http://&lt;ha-host-ip&gt;/6/</code>).",
+      ),
     );
   }
   try {
@@ -219,7 +227,9 @@ function provisionUrlWarning(value) {
     const port = u.port || (u.protocol === 'http:' ? '80' : u.protocol === 'https:' ? '443' : '');
     if (port && port !== '80') {
       out.push(
-        '⚠ ESP32 devices such as T4 and D4 require the API server on port <b>80</b>. Provisioning them will fail with this URL.',
+        t(
+          '⚠ ESP32 devices such as T4 and D4 require the API server on port <b>80</b>. Provisioning them will fail with this URL.',
+        ),
       );
     }
   } catch (e) {
@@ -272,7 +282,7 @@ async function provisionBlufi(service, cfg) {
   await e2p.startNotifications();
   e2p.addEventListener('characteristicvaluechanged', ev => {
     const text = blufiExplain(ev.target.value, ctx);
-    plog('device: ' + text);
+    plog(t('device') + ': ' + text);
   });
 
   const write = p2e.writeValueWithResponse
@@ -298,11 +308,11 @@ async function provisionBlufi(service, cfg) {
     return () => live && Date.now() < end;
   };
 
-  plog('asking the device who it is (key 110)…');
+  plog(t('asking the device who it is (key 110)…'));
   await send({ key: 110 });
   await sleep(2000);
   if (live && !ctx.replies[110]) {
-    plog('no identity reply yet — retrying key 110 once…');
+    plog(t('no identity reply yet — retrying key 110 once…'));
     await send({ key: 110 });
   }
   const identing = until(T_IDENT);
@@ -310,18 +320,18 @@ async function provisionBlufi(service, cfg) {
   if (!ctx.replies[110]) {
     plog(
       live
-        ? 'timed out waiting for the device identity.'
-        : 'the device disconnected before identifying itself.',
+        ? t('timed out waiting for the device identity.')
+        : t('the device disconnected before identifying itself.'),
     );
     return false;
   }
 
-  plog('sending Wi-Fi credentials and server address (key 151)…');
+  plog(t('sending Wi-Fi credentials and server address (key 151)…'));
   await send({ key: 151, payload: cfg.payload });
   const acking = until(T_ACK);
   while (acking() && !(ctx.replies[151] && ctx.replies[151].state === 1)) {
     if (pkJoinFailed(ctx.replies[151])) {
-      plog('the device refused the credentials: ' + pkJoinState(ctx.replies[151]));
+      plog(t('the device refused the credentials') + ': ' + pkJoinState(ctx.replies[151]));
       return false;
     }
     await sleep(250);
@@ -329,13 +339,13 @@ async function provisionBlufi(service, cfg) {
   if (!(ctx.replies[151] && ctx.replies[151].state === 1)) {
     plog(
       live
-        ? 'timed out waiting for the device to accept the credentials.'
-        : 'the device disconnected before accepting the credentials.',
+        ? t('timed out waiting for the device to accept the credentials.')
+        : t('the device disconnected before accepting the credentials.'),
     );
     return false;
   }
 
-  plog('credentials accepted — waiting for the device to join the network…');
+  plog(t('credentials accepted — waiting for the device to join the network…'));
   await send({ key: 112 });
   let shown = null;
   let askedWifiDetails = false;
@@ -346,17 +356,17 @@ async function provisionBlufi(service, cfg) {
     const state = (ctx.replies[112] || {}).state;
     if (state !== shown) {
       shown = state;
-      plog('device: ' + pkJoinState(ctx.replies[112]));
+      plog(t('device') + ': ' + pkJoinState(ctx.replies[112]));
       if (pkJoinWarn(ctx.replies[112])) {
         plog(
-          'warning: the device reported a wrong Wi-Fi password. Seen on ESP32 to ' +
-            'recover and join with unchanged credentials, so this is not treated as ' +
-            'fatal — still waiting.',
+          t(
+            'warning: the device reported a wrong Wi-Fi password. Seen on ESP32 to recover and join with unchanged credentials, so this is not treated as fatal — still waiting.',
+          ),
         );
       }
     }
     if (pkJoinFailed(ctx.replies[112])) {
-      plog('the device gave up: ' + pkJoinState(ctx.replies[112]));
+      plog(t('the device gave up') + ': ' + pkJoinState(ctx.replies[112]));
       return false;
     }
     if (pkJoined(ctx.replies[112])) {
@@ -364,7 +374,7 @@ async function provisionBlufi(service, cfg) {
         sentLanguage = true;
         await send({ key: 114, payload: { language: cfg.language } });
       }
-      plog('device joined — sending completion (key 101)…');
+      plog(t('device joined — sending completion (key 101)…'));
       await send({ key: 101 });
       return true;
     }
@@ -377,12 +387,12 @@ async function provisionBlufi(service, cfg) {
   }
   plog(
     live
-      ? 'timed out waiting for the device to join (last status: ' +
-          pkJoinState(ctx.replies[112]) +
-          ').'
-      : 'the device disconnected before joining (last status: ' +
-          pkJoinState(ctx.replies[112]) +
-          ').',
+      ? t('timed out waiting for the device to join (last status: {status}).', {
+          status: pkJoinState(ctx.replies[112]),
+        })
+      : t('the device disconnected before joining (last status: {status}).', {
+          status: pkJoinState(ctx.replies[112]),
+        }),
   );
   return false;
 }
@@ -459,9 +469,10 @@ function pkJoinWarn(payload) {
 }
 
 function pkJoinState(payload) {
-  if (!payload || payload.state === undefined) return 'never reported';
-  const base = PK_JOIN_STATES[payload.state] || 'state ' + payload.state;
-  return payload.code !== undefined ? base + ' (code ' + payload.code + ')' : base;
+  if (!payload || payload.state === undefined) return t('never reported');
+  const known = PK_JOIN_STATES[payload.state];
+  const base = known ? t(known) : t('state {n}', { n: payload.state });
+  return payload.code !== undefined ? base + t(' (code {n})', { n: payload.code }) : base;
 }
 
 // A DataView's bytes, and only its own: `view.buffer` is the whole underlying
@@ -552,16 +563,16 @@ async function provisionPetkit(service, cfg) {
     await write(pkFrame(seq++, obj));
   };
 
-  plog('asking the device who it is (key 110)…');
+  plog(t('asking the device who it is (key 110)…'));
   await send({ key: 110 });
   for (let i = 0; i < 20 && !replies[110]; i++) await sleep(250);
   if (!replies[110]) {
-    plog('no identity reply yet — retrying key 110 once…');
+    plog(t('no identity reply yet — retrying key 110 once…'));
     await send({ key: 110 });
     for (let i = 0; i < 20 && !replies[110]; i++) await sleep(250);
   }
   if (!replies[110]) {
-    plog('the device never answered — make sure it is still in pairing mode.');
+    plog(t('the device never answered — make sure it is still in pairing mode.'));
     return false;
   }
   // Inter-step delays transcribed from captures of the official app, each
@@ -574,15 +585,15 @@ async function provisionPetkit(service, cfg) {
   await sleep(1045);
 
   // 151: Wi-Fi + where to phone home. Ack is { state: 1 }.
-  plog('sending Wi-Fi credentials and server address (key 151)…');
+  plog(t('sending Wi-Fi credentials and server address (key 151)…'));
   await send({ key: 151, payload: cfg.payload });
   for (let i = 0; i < 20 && !(replies[151] && replies[151].state === 1); i++) await sleep(250);
   if (!(replies[151] && replies[151].state === 1)) {
-    plog('the device did not accept the credentials (no state:1).');
+    plog(t('the device did not accept the credentials (no state:1).'));
     return false;
   }
 
-  plog('credentials accepted — waiting for the device to join the network…');
+  plog(t('credentials accepted — waiting for the device to join the network…'));
   let shown = null;
   for (let i = 0; i < 25; i++) {
     await sleep(i === 0 ? 3340 : 3000);
@@ -592,12 +603,12 @@ async function provisionPetkit(service, cfg) {
     // line twenty-five times and bury the one that matters.
     if (state !== shown) {
       shown = state;
-      plog('device: ' + pkJoinState(replies[112]));
+      plog(t('device') + ': ' + pkJoinState(replies[112]));
       if (pkJoinWarn(replies[112])) {
         plog(
-          'warning: the device reported a wrong Wi-Fi password. Seen on ESP32 to ' +
-            'recover and join with unchanged credentials, so this is not treated as ' +
-            'fatal — still waiting.',
+          t(
+            'warning: the device reported a wrong Wi-Fi password. Seen on ESP32 to recover and join with unchanged credentials, so this is not treated as fatal — still waiting.',
+          ),
         );
       }
     }
@@ -606,13 +617,13 @@ async function provisionPetkit(service, cfg) {
       await send({ key: 112 });
       await sleep(1030);
       if (pkJoined(replies[112])) {
-        plog('device joined — sending completion (key 101)…');
+        plog(t('device joined — sending completion (key 101)…'));
         await send({ key: 101 });
         return true;
       }
     }
     if (pkJoinFailed(replies[112])) {
-      plog('the device gave up: ' + pkJoinState(replies[112]));
+      plog(t('the device gave up') + ': ' + pkJoinState(replies[112]));
       return false;
     }
   }
@@ -621,10 +632,10 @@ async function provisionPetkit(service, cfg) {
   // got onto Wi-Fi as provisioned, which is the one thing 1.5.0 set out to stop
   // doing.
   plog(
-    'the device did not report joining within ' +
-      '25s (last status: ' +
-      pkJoinState(replies[112]) +
-      '). It may still get there on its own — watch the device list.',
+    t(
+      'the device did not report joining within 25s (last status: {status}). It may still get there on its own — watch the device list.',
+      { status: pkJoinState(replies[112]) },
+    ),
   );
   return true;
 }
@@ -635,30 +646,31 @@ async function doProvision() {
   const server = document.getElementById('p-server').value.trim();
   const st = document.getElementById('p-status');
   if (!ssid || !pwd) {
-    toast('WiFi SSID and password are required.');
+    toast(t('WiFi SSID and password are required.'));
     return;
   }
   document.getElementById('p-log').textContent = '';
   let gatt = null;
   try {
-    st.textContent = ' requesting device…';
+    st.textContent = ' ' + t('requesting device…');
     const device = await navigator.bluetooth.requestDevice({
       filters: [{ namePrefix: 'Petkit' }],
       optionalServices: [BLE_SERVICE, BLUFI_SERVICE],
     });
     const name = device.name || device.id || '';
-    plog('selected: ' + name);
+    plog(t('selected') + ': ' + name);
     if (BLE_ACCESSORY_PREFIXES.some(p => name.startsWith(p))) {
-      st.textContent = ' this model has no WiFi.';
+      st.textContent = ' ' + t('this model has no WiFi.');
       plog(
         name +
-          ' is a Bluetooth-only accessory — there is no WiFi on it to configure. ' +
-          'Pair it instead from the Devices tab, on the panel of the litter box ' +
-          'or feeder that will relay for it.',
+          ' ' +
+          t(
+            'is a Bluetooth-only accessory — there is no WiFi on it to configure. Pair it instead from the Devices tab, on the panel of the litter box or feeder that will relay for it.',
+          ),
       );
       return;
     }
-    st.textContent = ' connecting…';
+    st.textContent = ' ' + t('connecting…');
     gatt = await device.gatt.connect();
     // The device has no timezone of its own: `TZ` is unset and `date` reports
     // UTC, so it burns UTC into video watermarks. Its `ctrl` binary parses
@@ -730,15 +742,15 @@ async function doProvision() {
         return null;
       }
     };
-    st.textContent = ' sending…';
+    st.textContent = ' ' + t('sending…');
     let heard;
     const petkit = await open(BLE_SERVICE);
     const blufi = petkit ? null : await open(BLUFI_SERVICE);
     if (petkit) {
-      plog('protocol: PetKit (0xAAA0)');
+      plog(t('protocol') + ': PetKit (0xAAA0)');
       heard = await provisionPetkit(petkit, cfg);
     } else if (blufi) {
-      plog('protocol: BLUFI (0xFFFF)');
+      plog(t('protocol') + ': BLUFI (0xFFFF)');
       heard = await provisionBlufi(blufi, cfg);
     } else {
       let seen = [];
@@ -747,13 +759,12 @@ async function doProvision() {
       } catch (e) {
         seen = ['(could not be listed: ' + e.name + ')'];
       }
-      st.textContent = ' unknown device.';
+      st.textContent = ' ' + t('unknown device.');
       plog(
-        "This device answered to neither PetKit's provisioning service (0xAAA0) " +
-          'nor PetKit ESP32 provisioning (0xFFFF), so there is nothing here that can configure it. ' +
-          'Older models such as the Feeder Mini have no Bluetooth setup at all — ' +
-          'those are pointed here with a DNS redirect instead. Services seen: ' +
-          seen.join(', '),
+        t(
+          "This device answered to neither PetKit's provisioning service (0xAAA0) nor PetKit ESP32 provisioning (0xFFFF), so there is nothing here that can configure it. Older models such as the Feeder Mini have no Bluetooth setup at all — those are pointed here with a DNS redirect instead. Services seen: {seen}",
+          { seen: seen.join(', ') },
+        ),
       );
       return;
     }
@@ -762,24 +773,26 @@ async function doProvision() {
     // The old wording was printed either way, so a payload the firmware never
     // understood read exactly like a success.
     if (heard) {
-      st.textContent = ' provisioned — device will restart and join WiFi.';
-      plog('done. watching for the device to connect…');
+      st.textContent = ' ' + t('provisioned — device will restart and join WiFi.');
+      plog(t('done. watching for the device to connect…'));
     } else {
-      st.textContent = ' sent, but the device never answered.';
+      st.textContent = ' ' + t('sent, but the device never answered.');
       plog(
-        'The payload was written and acknowledged at the Bluetooth level, but the ' +
-          'device said nothing back. It may still join — watching — but if it does ' +
-          'not, this log is what to report.',
+        t(
+          'The payload was written and acknowledged at the Bluetooth level, but the device said nothing back. It may still join — watching — but if it does not, this log is what to report.',
+        ),
       );
     }
     watchForDevice();
   } catch (err) {
     const map = {
-      NotFoundError: "No device selected — make sure it's in pairing mode.",
-      SecurityError: 'Bluetooth blocked — the page must be HTTPS.',
-      NotAllowedError: 'Permission denied — allow Bluetooth for the browser in your OS settings.',
+      NotFoundError: t("No device selected — make sure it's in pairing mode."),
+      SecurityError: t('Bluetooth blocked — the page must be HTTPS.'),
+      NotAllowedError: t(
+        'Permission denied — allow Bluetooth for the browser in your OS settings.',
+      ),
     };
-    st.textContent = ' error: ' + (map[err.name] || err.name + ': ' + err.message);
+    st.textContent = ' ' + t('error') + ': ' + (map[err.name] || err.name + ': ' + err.message);
     plog('ERROR ' + err.name + ': ' + err.message);
   } finally {
     try {
@@ -795,11 +808,12 @@ async function watchForDevice() {
     const ds = await api('devices');
     if (ds.length > before) {
       clearInterval(iv);
-      document.getElementById('p-status').textContent = ' ✓ device connected! see the Devices tab.';
-      plog('device connected: ' + ds[ds.length - 1].name + ' #' + ds[ds.length - 1].id);
+      document.getElementById('p-status').textContent =
+        ' ✓ ' + t('device connected! see the Devices tab.');
+      plog(t('device connected') + ': ' + ds[ds.length - 1].name + ' #' + ds[ds.length - 1].id);
     } else if (tries > 60) {
       clearInterval(iv);
-      plog('(still waiting — check the Log tab for its first HTTP call)');
+      plog(t('(still waiting — check the Log tab for its first HTTP call)'));
     }
   }, 5000);
 }

@@ -1,5 +1,6 @@
 import { BASE, api, esc, toast, fmtTs, fmtBytes, copyText } from './core.js';
 import { onAction, onChange, onInput } from './delegate.js';
+import { t, tPlural } from './i18n.js';
 
 // ---------------- Live log ----------------
 const LOG = { rows: [] };
@@ -91,7 +92,7 @@ function makeLogNode(e) {
     // Inside the row, which also carries data-action="toggle-log". `delegate`
     // resolves the innermost [data-action], so this swallows the click instead
     // of expanding the row on the way past — no stopPropagation needed.
-    `${dt ? '<button class="mini logcopy" data-action="copy-log" title="Copy this entry">Copy</button>' : ''}` +
+    `${dt ? `<button class="mini logcopy" data-action="copy-log" title="${esc(t('Copy this entry'))}">${esc(t('Copy'))}</button>` : ''}` +
     `${dt ? '<span class="mut chev">▸</span>' : ''}</div>` +
     `${dt ? `<pre class="ld">${esc(dt)}</pre>` : ''}</div>`
   );
@@ -124,8 +125,13 @@ function showLogCount() {
   el.textContent = !LOG.rows.length
     ? ''
     : LOG.rows.length >= LOG_CAP
-      ? `last ${LOG_CAP} requests`
-      : `${LOG.rows.length} requests`;
+      ? esc(t('last {n} requests', { n: LOG_CAP }))
+      : esc(
+          tPlural(LOG.rows.length, {
+            en: ['{n} request', '{n} requests'],
+            ru: ['{n} запрос', '{n} запроса', '{n} запросов'],
+          }),
+        );
 }
 
 function pushLog(e) {
@@ -156,7 +162,7 @@ onAction('clear-log', () => clearLog());
 function downloadLog() {
   const hideHb = document.getElementById('hideHb').checked;
   const rows = LOG.rows.filter(e => !(hideHb && isHeartbeat(e)));
-  if (!rows.length) return toast('Nothing to download yet');
+  if (!rows.length) return toast(t('Nothing to download yet'));
   const text = rows
     .map(e => {
       const head = `[${fmtTs(e.ts)}] ${e.kind}${e.device_id != null ? ' #' + e.device_id : ''} — ${e.summary || ''}`;
@@ -173,7 +179,12 @@ function downloadLog() {
   // Revoking immediately can cancel the download in some browsers; one tick is
   // enough for the navigation to have been started.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast(`Saved ${rows.length} rows`);
+  toast(
+    tPlural(rows.length, {
+      en: ['Saved {n} row', 'Saved {n} rows'],
+      ru: ['Сохранено {n} строка', 'Сохранено {n} строки', 'Сохранено {n} строк'],
+    }),
+  );
 }
 onAction('download-log', () => downloadLog());
 document
@@ -202,12 +213,16 @@ async function loadDeviceLogs() {
   const pick = document.getElementById('devLogPick');
   if (!pick) return;
   if (!DEVLOG.files.length) {
-    pick.innerHTML = '<option value="">no logs yet</option>';
+    pick.innerHTML = '<option value="">' + esc(t('no logs yet')) + '</option>';
     const why = DEVLOG.reason
-      ? `Cannot collect: ${DEVLOG_REASONS[DEVLOG.reason] || esc(DEVLOG.reason)}.`
+      ? t('Cannot collect: {reason}.', {
+          reason: t(DEVLOG_REASONS[DEVLOG.reason] || DEVLOG.reason),
+        })
       : (r.enabled_devices || []).length
-        ? 'Collection is on. The device uploads on its own schedule — a reboot is the usual trigger.'
-        : 'No device has debug log collection turned on.';
+        ? t(
+            'Collection is on. The device uploads on its own schedule — a reboot is the usual trigger.',
+          )
+        : t('No device has debug log collection turned on.');
     document.getElementById('devLogView').innerHTML =
       `<p class="mut" style="padding:14px">${esc(why)}</p>`;
     document.getElementById('devLogDl').style.display = 'none';
@@ -238,10 +253,13 @@ async function readDeviceLog() {
   dl.style.display = '';
   dl.href = BASE + 'api/' + devlogUrl(DEVLOG.sel, '?download=1');
   document.getElementById('devLogCount').textContent = q
-    ? `${r.matched} of ${r.total} lines`
-    : `${r.total} lines`;
+    ? t('{n} of {total} lines', { n: r.matched, total: r.total })
+    : tPlural(r.total, {
+        en: ['{n} line', '{n} lines'],
+        ru: ['{n} строка', '{n} строки', '{n} строк'],
+      });
   if (!r.lines.length) {
-    view.innerHTML = `<p class="mut" style="padding:14px">No line matches.</p>`;
+    view.innerHTML = `<p class="mut" style="padding:14px">${esc(t('No line matches.'))}</p>`;
     return;
   }
   view.innerHTML = r.lines

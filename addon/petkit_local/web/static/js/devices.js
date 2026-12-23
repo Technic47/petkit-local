@@ -3,6 +3,8 @@ import { onAction, onChange, onToggle, renderSection } from './delegate.js';
 import { help } from './help.js';
 import { SHOW_ALL, entityTable, controlRow } from './entities.js';
 import { DEVLOG_REASONS } from './log.js';
+import { mountLiveStages } from './live.js';
+import { t, tPlural } from './i18n.js';
 
 let DEVICES = [];
 let ACCESSORIES = [];
@@ -39,10 +41,10 @@ function linkBadge(d) {
   // that is on MQTT is by definition online. What actually matters is which
   // transport a command will take, because MQTT is immediate and the heartbeat
   // queue is not.
-  if (!d.online) return '<span class="badge off">offline</span>';
+  if (!d.online) return `<span class="badge off">${esc(t('offline'))}</span>`;
   return d.mqtt_connected
     ? '<span class="badge ok">MQTT</span>'
-    : '<span class="badge">HTTP heartbeat</span>';
+    : `<span class="badge">${esc(t('via HTTP'))}</span>`;
 }
 
 // ---------------- Devices ----------------
@@ -60,7 +62,7 @@ async function loadDevices() {
   if (ds.error) {
     if (box)
       box.innerHTML =
-        '<div class="empty"><div class="big">⚠</div><b>Cannot load devices</b>' +
+        `<div class="empty"><div class="big">⚠</div><b>${esc(t('Cannot load devices'))}</b>` +
         `<p class="mut">${esc(ds.error)}</p></div>`;
     return;
   }
@@ -75,8 +77,8 @@ async function loadDevices() {
 
   if (!ds.length) {
     box.innerHTML =
-      '<div class="empty"><div class="big">🐾</div><b>No devices connected yet</b>' +
-      '<p class="mut">Provision a PetKit device over Bluetooth, or point its <code>apiServers</code> URL at this app.<br>Open the <a data-action="goto-tab" data-tab="provision">Provision</a> tab to start.</p></div>';
+      `<div class="empty"><div class="big">🐾</div><b>${esc(t('No devices connected yet'))}</b>` +
+      `<p class="mut">${t('Provision a PetKit device over Bluetooth, or point its <code>apiServers</code> URL at this app.<br>Open the <a data-action="goto-tab" data-tab="provision">Provision</a> tab to start.')}</p></div>`;
     return;
   }
 
@@ -153,12 +155,12 @@ function accShell(a) {
 // and they are too long to select by hand in a scrolling <code>.
 onAction('copy-url', el => {
   copyText(el.dataset.url || '');
-  toast('Copied');
+  toast(t('Copied'));
 });
 
 onAction('ble-read-now', async el => {
   const r = await api('ble/' + el.dataset.id + '/poll', { method: 'POST' });
-  toast(r && r.ok ? 'Asked the relay for a reading' : 'Error: ' + ((r && r.error) || '?'));
+  toast(r && r.ok ? t('Asked the relay for a reading') : `${t('Error')}: ${(r && r.error) || '?'}`);
   loadDevices();
 });
 onToggle('acc-panel', el => {
@@ -176,14 +178,14 @@ onToggle('acc-panel', el => {
 // Offline still wins, because without that parent on the network the accessory
 // is not merely idle, it is unaddressable.
 function accSummary(a) {
-  const seen = a.last_seen ? relTime(a.last_seen) : 'never reported';
+  const seen = a.last_seen ? relTime(a.last_seen) : t('never reported');
   return `<span class="dot ${a.parent_online ? 'on' : 'off'}"></span>
     <b class="dp-name" title="${esc(a.name)}">${esc(a.name)}</b>
     <span class="chip">${esc(a.ble_type.toUpperCase())} · #${esc(a.petkit_id)}</span>
-    ${a.parent_online ? '<span class="badge ble">BLE</span>' : '<span class="badge off">offline</span>'}
-    ${a.parent_name ? `<span class="badge">relayed by ${esc(a.parent_name)}</span>` : '<span class="badge bad">no parent</span>'}
+    ${a.parent_online ? '<span class="badge ble">BLE</span>' : `<span class="badge off">${esc(t('offline'))}</span>`}
+    ${a.parent_name ? `<span class="badge">${esc(t('relayed by'))} ${esc(a.parent_name)}</span>` : `<span class="badge bad">${esc(t('no parent'))}</span>`}
     <span class="grow"></span>
-    <span class="mut dp-meta">${esc((a.entities || []).length)} entities · ${esc(seen)}</span>`;
+    <span class="mut dp-meta">${tPlural((a.entities || []).length, { en: ['{n} entity', '{n} entities'], ru: ['{n} сущность', '{n} сущности', '{n} сущностей'] })} · ${esc(seen)}</span>`;
 }
 
 function accBody(a) {
@@ -193,44 +195,43 @@ function accBody(a) {
   const actions = ents.filter(e => e.component === 'button');
   return `<div class="dh"></div>
   <div class="meta">
-    <div><div class="m-k">Bluetooth address</div><div class="m-v"><code>${esc(a.mac)}</code></div></div>
-    <div><div class="m-k">Relayed by</div><div class="m-v">${a.parent_name ? esc(a.parent_name) + ' #' + esc(a.link_with) : '—'}</div></div>
-    <div><div class="m-k">Serial</div><div class="m-v">${esc(a.serial_number || '—')}</div></div>
-    <div><div class="m-k">Last reading</div><div class="m-v">${a.last_seen ? esc(relTime(a.last_seen)) : 'never'}</div></div>
-    <div><div class="m-k">Poll interval</div><div class="m-v">${esc(a.interval)}s</div></div>
-    <div><div class="m-k">Scan type</div><div class="m-v">${esc(a.wire_entry ? a.wire_entry.type : '—')}</div></div>
+    <div><div class="m-k">${esc(t('Bluetooth address'))}</div><div class="m-v"><code>${esc(a.mac)}</code></div></div>
+    <div><div class="m-k">${esc(t('Relayed by'))}</div><div class="m-v">${a.parent_name ? esc(a.parent_name) + ' #' + esc(a.link_with) : '—'}</div></div>
+    <div><div class="m-k">${esc(t('Serial'))}</div><div class="m-v">${esc(a.serial_number || '—')}</div></div>
+    <div><div class="m-k">${esc(t('Last reading'))}</div><div class="m-v">${a.last_seen ? esc(relTime(a.last_seen)) : esc(t('never'))}</div></div>
+    <div><div class="m-k">${esc(t('Poll interval'))}</div><div class="m-v">${esc(a.interval)} ${esc(t('s'))}</div></div>
+    <div><div class="m-k">${esc(t('Scan type'))}</div><div class="m-v">${esc(a.wire_entry ? a.wire_entry.type : '—')}</div></div>
   </div>
   ${
     a.scan_type_is_guessed
-      ? `<div class="card notice"><b>The scan type for this model is a guess.</b>
-    <p class="sub" style="margin:6px 0 0">Nobody has captured what a real ${esc(a.ble_type.toUpperCase())} pairing carries, so
-    <code>${esc(a.wire_entry ? a.wire_entry.type : '?')}</code> is borrowed from its product line. If this accessory never reports,
-    that number is the first thing to change — unpair and pair again with a different <b>Scan type</b> under Advanced,
-    and please say which value worked.</p></div>`
+      ? `<div class="card notice"><b>${esc(t('The scan type for this model is a guess.'))}</b>
+    <p class="sub" style="margin:6px 0 0">${t('Nobody has captured what a real {type} pairing carries, so <code>{scan}</code> is borrowed from its product line. If this accessory never reports, that number is the first thing to change — unpair and pair again with a different <b>Scan type</b> under Advanced, and please say which value worked.', { type: esc(a.ble_type.toUpperCase()), scan: esc(a.wire_entry ? a.wire_entry.type : '?') })}</p></div>`
       : ''
   }
-  <div class="card"><h3>Actions${help(
-    'Read now is about the relay rather than the accessory: it speaks only when its parent is told to open a Bluetooth session, and otherwise that happens on a timer up to the poll interval away. The rest are the accessory’s own — a filter reset carries no settings and is the one write that works before it has ever reported.',
+  <div class="card"><h3>${esc(t('Actions'))}${help(
+    t(
+      'Read now is about the relay rather than the accessory: it speaks only when its parent is told to open a Bluetooth session, and otherwise that happens on a timer up to the poll interval away. The rest are the accessory’s own — a filter reset carries no settings and is the one write that works before it has ever reported.',
+    ),
   )}</h3>
-    <div><button class="act" data-action="ble-read-now" data-id="${esc(a.petkit_id)}">Read now</button>${actions
+    <div><button class="act" data-action="ble-read-now" data-id="${esc(a.petkit_id)}">${esc(t('Read now'))}</button>${actions
       .map(
         e =>
-          `<button class="act" data-action="press-entity" data-id="${esc(a.petkit_id)}" data-key="${esc(e.key)}" data-kind="ble" data-name="${esc(e.name)}">${esc(e.name)}</button>`,
+          `<button class="act" data-action="press-entity" data-id="${esc(a.petkit_id)}" data-key="${esc(e.key)}" data-kind="ble" data-name="${esc(t(e.name))}">${esc(t(e.name))}</button>`,
       )
       .join('')}</div></div>
   ${
     sensors.length
-      ? `<div class="card"><h3>State</h3>
+      ? `<div class="card"><h3>${esc(t('State'))}</h3>
     ${entityTable({ id: a.petkit_id, entities: ents }, sensors)}
-    <details class="adv"><summary>Raw parsed state JSON</summary><pre>${esc(JSON.stringify(a.state, null, 2))}</pre></details></div>`
-      : `<div class="card"><h3>State</h3><p class="mut" style="margin:0">Nothing reported yet. An accessory only speaks when its parent is asked to open a Bluetooth session to it.</p></div>`
+    <details class="adv"><summary>${esc(t('Raw parsed state JSON'))}</summary><pre>${esc(JSON.stringify(a.state, null, 2))}</pre></details></div>`
+      : `<div class="card"><h3>${esc(t('State'))}</h3><p class="mut" style="margin:0">${esc(t('Nothing reported yet. An accessory only speaks when its parent is asked to open a Bluetooth session to it.'))}</p></div>`
   }
   ${
     controls.length
-      ? `<div class="card"><h3>Controls</h3><div class="ctrls">${controls
+      ? `<div class="card"><h3>${esc(t('Controls'))}</h3><div class="ctrls">${controls
           .map(e => controlRow(a.petkit_id, e, 'ble'))
           .join('')}</div>
-    <p class="sub" style="margin:8px 0 0">Settings travel as one block, so a change needs a reading first — before the accessory has reported, a write is refused rather than guessed at.</p></div>`
+    <p class="sub" style="margin:8px 0 0">${esc(t('Settings travel as one block, so a change needs a reading first — before the accessory has reported, a write is refused rather than guessed at.'))}</p></div>`
       : ''
   }`;
 }
@@ -245,7 +246,7 @@ function panelSummary(d) {
     ${linkBadge(d)}
     ${d.ble.length ? `<span class="badge">+${esc(d.ble.length)} BLE: ${d.ble.map(b => esc(b.type.toUpperCase())).join(', ')}</span>` : ''}
     <span class="grow"></span>
-    <span class="mut dp-meta">${esc(d.entities)} entities · ${esc(d.queue)} queued · ${relTime(d.last_heartbeat || d.last_state_report || d.last_seen)}</span>`;
+    <span class="mut dp-meta">${tPlural(d.entities, { en: ['{n} entity', '{n} entities'], ru: ['{n} сущность', '{n} сущности', '{n} сущностей'] })} · ${d.queue} ${esc(t('queued'))} · ${relTime(d.last_heartbeat || d.last_state_report || d.last_seen)}</span>`;
 }
 
 onToggle('dev-panel', el => {
@@ -285,6 +286,7 @@ function paintPanelBody(id) {
   // ~10s, a repaint would silently wipe a half-typed raw command or schedule.
   if (body.contains(document.activeElement)) return;
   body.innerHTML = renderPanelBody(d);
+  mountLiveStages(body);
 }
 
 // The device echoes back which mugshots it actually holds, as the
@@ -295,8 +297,7 @@ function facesOnDevice(d, ourFaceIds) {
   const cached = (d.state || {}).discernPic;
   if (!Array.isArray(cached)) return '';
   if (!cached.length)
-    return `<p class="sub">No mugshots cached on the device yet. It re-reads them at boot and
-      about once an hour; a reboot forces it.</p>`;
+    return `<p class="sub">${esc(t('No mugshots cached on the device yet. It re-reads them at boot and about once an hour; a reboot forces it.'))}</p>`;
   // Comparing against our own ids is the whole value of this readback: matching
   // ids prove the device took OUR mugshots, foreign ones say it is still
   // matching against PetKit's — which is exactly what proxy mode serves it.
@@ -304,15 +305,21 @@ function facesOnDevice(d, ourFaceIds) {
   const foreign = cached.filter(id => !ours.includes(id));
   let verdict = '';
   if (ours.length && !foreign.length) {
-    verdict = ' — yours, so the device is matching against your mugshots.';
+    verdict = t(' — yours, so the device is matching against your mugshots.');
   } else if (ours.length) {
-    verdict = ` — <b>not yours</b>. It is still using photos from PetKit's cloud, which is what
-      proxy mode hands it. Turn proxy off and reboot the device to switch it to your
-      ${ours.length} mugshot${ours.length === 1 ? '' : 's'}.`;
+    verdict = tPlural(ours.length, {
+      en: [
+        ' — <b>not yours</b>. It is still using photos from PetKit’s cloud, which is what proxy mode hands it. Turn proxy off and reboot the device to switch it to your {n} mugshot.',
+        ' — <b>not yours</b>. It is still using photos from PetKit’s cloud, which is what proxy mode hands it. Turn proxy off and reboot the device to switch it to your {n} mugshots.',
+      ],
+      ru: [
+        ' — <b>не ваши</b>. Оно всё ещё использует фото из облака PetKit — их даёт режим прокси. Выключите прокси и перезагрузите устройство, чтобы переключиться на ваши {n} фото.',
+        ' — <b>не ваши</b>. Оно всё ещё использует фото из облака PetKit — их даёт режим прокси. Выключите прокси и перезагрузите устройство, чтобы переключиться на ваши {n} фото.',
+        ' — <b>не ваши</b>. Оно всё ещё использует фото из облака PetKit — их даёт режим прокси. Выключите прокси и перезагрузите устройство, чтобы переключиться на ваши {n} фото.',
+      ],
+    });
   }
-  return `<p class="sub">Cached on device: ${cached.length} mugshot${
-    cached.length === 1 ? '' : 's'
-  } <code>${esc(cached.join(', '))}</code>${verdict}</p>`;
+  return `<p class="sub">${tPlural(cached.length, { en: ['Cached on device: {n} mugshot', 'Cached on device: {n} mugshots'], ru: ['На устройстве в кэше: {n} фото', 'На устройстве в кэше: {n} фото', 'На устройстве в кэше: {n} фото'] })} <code>${esc(cached.join(', '))}</code>${verdict}</p>`;
 }
 
 const CAP_LABELS = {
@@ -322,7 +329,7 @@ const CAP_LABELS = {
   dynamicVideo: 'Motion Clips',
 };
 function capRow(id, ct, on) {
-  return `<label class="ctrl"><span>${esc(CAP_LABELS[ct] || ct)}</span>
+  return `<label class="ctrl"><span>${esc(t(CAP_LABELS[ct] || ct))}</span>
     <span class="sw"><input type="checkbox" ${on ? 'checked' : ''} data-change="set-capability" data-id="${esc(id)}" data-cap="${esc(ct)}"><span class="sl"></span></span></label>`;
 }
 onChange('set-capability', el => setCapability(Number(el.dataset.id), el.dataset.cap, el.checked));
@@ -332,7 +339,7 @@ async function setCapability(id, ct, on) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ [ct]: on }),
   });
-  toast(r.ok ? 'Saved' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Saved') : `${t('Error')}: ${r.error || t('failed')}`);
 }
 onAction('ble-pair', async el => {
   const box = el.closest('details');
@@ -351,21 +358,21 @@ onAction('ble-pair', async el => {
       link_with: Number(el.dataset.id),
     }),
   });
-  if (r.error) return toast('Error: ' + r.error);
-  toast('Paired — the device picks it up on its next poll');
+  if (r.error) return toast(`${t('Error')}: ${r.error}`);
+  toast(t('Paired — the device picks it up on its next poll'));
   loadDevices();
 });
 
 onAction('ble-cloud-import', async el => {
   el.disabled = true;
-  toast('Asking PetKit…');
+  toast(t('Asking PetKit…'));
   const r = await api('ble/import', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ device_id: Number(el.dataset.id) }),
   });
   el.disabled = false;
-  if (r.error) return toast('Error: ' + r.error);
+  if (r.error) return toast(`${t('Error')}: ${r.error}`);
   // Every refusal is named rather than swallowed: an import that quietly
   // covers four of five accessories is worse than one that says so.
   const refused = (r.results || []).filter(
@@ -373,10 +380,17 @@ onAction('ble-cloud-import', async el => {
   );
   toast(
     (r.imported
-      ? `Imported ${r.imported} accessor${r.imported === 1 ? 'y' : 'ies'}`
-      : 'Nothing new to import') +
+      ? tPlural(r.imported, {
+          en: ['Imported {n} accessory', 'Imported {n} accessories'],
+          ru: [
+            'Импортирован {n} аксессуар',
+            'Импортировано {n} аксессуара',
+            'Импортировано {n} аксессуаров',
+          ],
+        })
+      : t('Nothing new to import')) +
       (refused.length
-        ? ` — ${refused.length} skipped: ${refused.map(x => x.outcome).join('; ')}`
+        ? ` — ${refused.length} ${esc(t('skipped'))}: ${refused.map(x => x.outcome).join('; ')}`
         : ''),
   );
   loadDevices();
@@ -385,12 +399,15 @@ onAction('ble-cloud-import', async el => {
 onAction('delete-device', async el => {
   if (
     !confirm(
-      `Delete ${el.dataset.name}?\n\nThis removes the device from the registry and all its Home Assistant entities. Events and media are kept.`,
+      t(
+        'Delete {name}?\n\nThis removes the device from the registry and all its Home Assistant entities. Events and media are kept.',
+        { name: el.dataset.name },
+      ),
     )
   )
     return;
   const r = await api('devices/' + encodeURIComponent(el.dataset.id), { method: 'DELETE' });
-  toast(r.ok ? 'Device removed' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Device removed') : `${t('Error')}: ${r.error || t('failed')}`);
   loadDevices();
 });
 
@@ -402,7 +419,7 @@ async function loadDeferred(deviceId) {
   const r = await api('devices/' + encodeURIComponent(deviceId) + '/deferred-feed');
   const items = r.deferred || [];
   if (!items.length) {
-    el.innerHTML = '<p class="sub">No scheduled feeds.</p>';
+    el.innerHTML = `<p class="sub">${esc(t('No scheduled feeds.'))}</p>`;
     return;
   }
   el.innerHTML = items
@@ -414,7 +431,7 @@ async function loadDeferred(deviceId) {
         dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       return `<div class="row" style="align-items:center;gap:8px;margin:4px 0">
       <span style="flex:1">${esc(when)} — H1: ${d.a1}, H2: ${d.a2}</span>
-      <button class="act mini-ex danger" data-action="delete-deferred" data-id="${esc(String(deviceId))}" data-fid="${esc(d.id)}">Delete</button>
+      <button class="act mini-ex danger" data-action="delete-deferred" data-id="${esc(String(deviceId))}" data-fid="${esc(d.id)}">${esc(t('Delete'))}</button>
     </div>`;
     })
     .join('');
@@ -428,7 +445,7 @@ onAction('add-deferred', async el => {
   const a1 = parseInt(form.querySelector('[data-field="a1"]').value) || 0;
   const a2 = parseInt(form.querySelector('[data-field="a2"]').value) || 0;
   if (!date || !time) {
-    toast('Pick a date and time');
+    toast(t('Pick a date and time'));
     return;
   }
   const r = await api('devices/' + encodeURIComponent(el.dataset.id) + '/deferred-feed', {
@@ -436,7 +453,7 @@ onAction('add-deferred', async el => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ date, time, a1, a2 }),
   });
-  toast(r.ok ? 'Feed scheduled' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Feed scheduled') : `${t('Error')}: ${r.error || t('failed')}`);
   loadDeferred(el.dataset.id);
 });
 
@@ -448,7 +465,7 @@ onAction('delete-deferred', async el => {
       encodeURIComponent(el.dataset.fid),
     { method: 'DELETE' },
   );
-  toast(r.ok ? 'Removed' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Removed') : `${t('Error')}: ${r.error || t('failed')}`);
   loadDeferred(el.dataset.id);
 });
 
@@ -460,17 +477,17 @@ async function loadSounds(deviceId) {
   const r = await api('devices/' + encodeURIComponent(deviceId) + '/sounds');
   const sounds = r.sounds || [];
   if (!sounds.length) {
-    el.innerHTML = '<p class="sub">No custom sounds uploaded.</p>';
+    el.innerHTML = `<p class="sub">${esc(t('No custom sounds uploaded.'))}</p>`;
     return;
   }
   el.innerHTML = sounds
     .map(
       s =>
         `<div class="row" style="align-items:center;gap:8px;margin:4px 0">
-      <span style="flex:1">${esc(s.name || 'Sound ' + s.id)} <span class="sub">(${(s.size / 1024).toFixed(0)} KB)</span></span>
-      <button class="act mini-ex" data-action="play-sound" data-id="${esc(String(deviceId))}" data-sid="${s.id}">Play</button>
-      <button class="act mini-ex" data-action="select-sound" data-id="${esc(String(deviceId))}" data-sid="${s.id}">Select</button>
-      <button class="act mini-ex danger" data-action="delete-sound" data-id="${esc(String(deviceId))}" data-sid="${s.id}">Delete</button>
+      <span style="flex:1">${esc(s.name || t('Sound {n}', { n: s.id }))} <span class="sub">(${(s.size / 1024).toFixed(0)} KB)</span></span>
+      <button class="act mini-ex" data-action="play-sound" data-id="${esc(String(deviceId))}" data-sid="${s.id}">${esc(t('Play'))}</button>
+      <button class="act mini-ex" data-action="select-sound" data-id="${esc(String(deviceId))}" data-sid="${s.id}">${esc(t('Select'))}</button>
+      <button class="act mini-ex danger" data-action="delete-sound" data-id="${esc(String(deviceId))}" data-sid="${s.id}">${esc(t('Delete'))}</button>
     </div>`,
     )
     .join('');
@@ -487,7 +504,7 @@ document.addEventListener('change', async e => {
     method: 'POST',
     body: fd,
   });
-  toast(r.ok ? 'Uploaded' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Uploaded') : `${t('Error')}: ${r.error || t('failed')}`);
   el.value = '';
   loadSounds(el.dataset.id);
 });
@@ -497,7 +514,7 @@ onAction('play-sound', async el => {
     'devices/' + encodeURIComponent(el.dataset.id) + '/sounds/' + el.dataset.sid + '/play',
     { method: 'POST' },
   );
-  toast(r.ok ? 'Playing' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Playing') : `${t('Error')}: ${r.error || t('failed')}`);
 });
 
 onAction('select-sound', async el => {
@@ -505,28 +522,31 @@ onAction('select-sound', async el => {
     'devices/' + encodeURIComponent(el.dataset.id) + '/sounds/' + el.dataset.sid + '/select',
     { method: 'POST' },
   );
-  toast(r.ok ? 'Selected' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Selected') : `${t('Error')}: ${r.error || t('failed')}`);
 });
 
 onAction('delete-sound', async el => {
-  if (!confirm('Delete this sound?')) return;
+  if (!confirm(t('Delete this sound?'))) return;
   const r = await api(
     'devices/' + encodeURIComponent(el.dataset.id) + '/sounds/' + el.dataset.sid,
     { method: 'DELETE' },
   );
-  toast(r.ok ? 'Deleted' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Deleted') : `${t('Error')}: ${r.error || t('failed')}`);
   loadSounds(el.dataset.id);
 });
 
 onAction('ble-unpair', async el => {
   if (
     !confirm(
-      `Unpair the ${el.dataset.name}?\n\nIts Home Assistant entities stay until you delete the device there.`,
+      t(
+        'Unpair the {name}?\n\nIts Home Assistant entities stay until you delete the device there.',
+        { name: el.dataset.name },
+      ),
     )
   )
     return;
   const r = await api('ble/' + encodeURIComponent(el.dataset.id), { method: 'DELETE' });
-  toast(r.ok ? 'Unpaired' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Unpaired') : `${t('Error')}: ${r.error || t('failed')}`);
   loadDevices();
 });
 
@@ -546,7 +566,9 @@ async function setTimezone(id, offset) {
   if (!r.ok) return toast('Error: ' + (r.error || 'failed'));
   // "Sent" is not "visible": the device applies it at once but only echoes it
   // back on its next property post, which arrives on its own schedule.
-  toast(r.delivered === 'mqtt' ? 'Sent to the device' : 'Saved — applies on its next check-in');
+  toast(
+    r.delivered === 'mqtt' ? t('Sent to the device') : t('Saved — applies on its next check-in'),
+  );
   loadDevices();
 }
 
@@ -557,7 +579,7 @@ async function setLogUpload(id, on) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ log_upload_enabled: on }),
   });
-  toast(r.ok ? 'Saved' : 'Error: ' + (r.error || 'failed'));
+  toast(r.ok ? t('Saved') : `${t('Error')}: ${r.error || t('failed')}`);
 }
 
 // Which card each HA component lands in. Declared rather than implied by a
@@ -602,12 +624,24 @@ function importFromCloudBlock(id) {
   // below it, not something louder. The explanation goes in the same `?` chip
   // the rest of this card uses rather than trailing off to the right.
   return `<div style="margin:0 0 4px">
-    <button class="act" data-action="ble-cloud-import" data-id="${esc(id)}">Import from PetKit</button>
+    <button class="act" data-action="ble-cloud-import" data-id="${esc(id)}">${esc(t('Import from PetKit'))}</button>
     ${help(
-      'Asks PetKit which accessories this device owns, and copies each one’s Bluetooth address and pairing secret across. The secret exists nowhere else — it cannot be worked out here — so this is the one way to get it without reading it off the accessory. Nothing is sent to PetKit until you press this.',
+      t(
+        'Asks PetKit which accessories this device owns, and copies each one’s Bluetooth address and pairing secret across. The secret exists nowhere else — it cannot be worked out here — so this is the one way to get it without reading it off the accessory. Nothing is sent to PetKit until you press this.',
+      ),
     )}
   </div>`;
 }
+
+//: One collapsible section of a device panel. The state machinery is the
+//: existing `dev-sec` one (localStorage, keyed "<id>:<sec>"), so a section
+//: remembers what the user opened. The panel used to be one flat list of
+//: cards; an app-like panel is a short list you pick from, with the one thing
+//: you act on (Actions) already open.
+const devSec = (id, key, title, inner, dflt = false) =>
+  `<details class="card" data-toggle="dev-sec" data-id="${esc(id)}" data-sec="${key}"${
+    secOpen(id, key, dflt) ? ' open' : ''
+  }><summary>${title}</summary>${inner}</details>`;
 
 function renderPanelBody(d) {
   const ents = d.entities || [];
@@ -633,182 +667,255 @@ function renderPanelBody(d) {
   const schedules = ents.filter(e => section(e) === 'schedules');
   const media = ents.filter(e => section(e) === 'camera');
   const unrouted = ents.filter(e => !section(e));
-  const hbAgo = d.last_heartbeat ? relTime(d.last_heartbeat) : 'never';
+  const hbAgo = d.last_heartbeat ? relTime(d.last_heartbeat) : t('never');
   return `
-  <div class="card">
+  ${devSec(
+    d.id,
+    'info',
+    t('Device info'),
+    `
     <div class="meta">
-      <div><div class="m-k">Serial</div><div class="m-v">${esc(d.sn) || '—'}</div></div>
-      <div><div class="m-k">MAC</div><div class="m-v">${esc(d.mac) || '—'}</div></div>
-      <div><div class="m-k">Firmware</div><div class="m-v">${esc(d.firmware) || '—'}</div></div>
-      <div><div class="m-k">Last heartbeat</div><div class="m-v">${hbAgo}</div></div>
-      <div><div class="m-k">Last state</div><div class="m-v">${d.last_state_report ? relTime(d.last_state_report) : 'never'}</div></div>
-      <div><div class="m-k">Queued cmds</div><div class="m-v">${esc(d.queue)}</div></div>
-      <div><div class="m-k">HTTP / MQTT</div><div class="m-v">${esc(d.http_count)} / ${esc(d.mqtt_count)}</div></div>
-      <div><div class="m-k">ProductKey</div><div class="m-v"><code>${esc(d.pk)}</code></div></div>
-      <div><div class="m-k">DeviceName</div><div class="m-v"><code>${esc(d.dn)}</code></div></div>
-    </div>
-  </div>
+      <div data-k="serial" data-basic="1"><div class="m-k">${esc(t('Serial'))}</div><div class="m-v">${esc(d.sn) || '—'}</div></div>
+      <div data-k="mac" data-basic="1"><div class="m-k">MAC</div><div class="m-v">${esc(d.mac) || '—'}</div></div>
+      <div data-k="firmware" data-basic="1"><div class="m-k">${esc(t('Firmware'))}</div><div class="m-v">${esc(d.firmware) || '—'}</div></div>
+      <div data-k="heartbeat"><div class="m-k">${esc(t('Last heartbeat'))}</div><div class="m-v">${hbAgo}</div></div>
+      <div data-k="laststate"><div class="m-k">${esc(t('Last state'))}</div><div class="m-v">${d.last_state_report ? relTime(d.last_state_report) : esc(t('never'))}</div></div>
+      <div data-k="queue"><div class="m-k">${esc(t('Queued cmds'))}</div><div class="m-v">${esc(d.queue)}</div></div>
+      <div data-k="counts"><div class="m-k">HTTP / MQTT</div><div class="m-v">${esc(d.http_count)} / ${esc(d.mqtt_count)}</div></div>
+      <div data-k="pk"><div class="m-k">ProductKey</div><div class="m-v"><code>${esc(d.pk)}</code></div></div>
+      <div data-k="dn"><div class="m-k">DeviceName</div><div class="m-v"><code>${esc(d.dn)}</code></div></div>
+    </div>`,
+  )}
 
   ${
     !d.actions.length && !controls.length && !sensors.length
-      ? `<div class="card">
-    <p class="sub" style="margin:0">This device type (<code>${esc(d.type.toUpperCase())}</code>) isn\'t recognized, so no Home Assistant entities are defined for it. It still connects, appears here, and its traffic is logged — you can send raw commands below.</p></div>`
+      ? `<div class="card" data-sec="unknown">
+    <p class="sub" style="margin:0">${esc(t("This device type ({type}) isn't recognized, so no Home Assistant entities are defined for it. It still connects, appears here, and its traffic is logged — you can send raw commands below.", { type: esc(d.type.toUpperCase()) }))}</p></div>`
+      : ''
+  }
+
+  ${
+    d.streams && d.streams.rtsp
+      ? devSec(d.id, 'live', t('Live view'), renderSection('livecard', d), true)
       : ''
   }
 
   ${
     d.actions.length
-      ? `<div class="card"><h3>Actions${help(
-          d.mqtt_connected
-            ? 'This device has a live MQTT session, so a command reaches it immediately.'
-            : "This device is not on MQTT, so a command waits in a queue until its next HTTP heartbeat — about 10 seconds. Nothing is lost, it just isn't instant.",
-        )}</h3>
-    <div>${d.actions.map(a => `<button class="act${a.destructive ? ' danger' : ''}" data-action="send-action" data-id="${esc(d.id)}" data-key="${esc(a.key)}" data-destructive="${a.destructive ? 1 : 0}" data-name="${esc(a.name)}">${esc(a.name)}</button>`).join('')}</div>
-    <span class="cmd-out mut" style="display:inline-block;margin-top:6px"></span></div>`
+      ? devSec(
+          d.id,
+          'actions',
+          `${esc(t('Actions'))}${help(
+            d.mqtt_connected
+              ? t('This device has a live MQTT session, so a command reaches it immediately.')
+              : t(
+                  "This device is not on MQTT, so a command waits in a queue until its next HTTP heartbeat — about 10 seconds. Nothing is lost, it just isn't instant.",
+                ),
+          )}`,
+          `
+    <div class="act-grid">${d.actions.map(a => `<button class="act${a.destructive ? ' danger' : ''}" data-action="send-action" data-id="${esc(d.id)}" data-key="${esc(a.key)}" data-destructive="${a.destructive ? 1 : 0}" data-name="${esc(t(a.name))}">${esc(t(a.name))}</button>`).join('')}</div>
+    <span class="cmd-out mut" style="display:inline-block;margin-top:6px"></span>`,
+          true,
+        )
       : ''
   }
 
   ${
     controls.length
-      ? `<div class="card"><h3>Controls</h3>
-    <div class="ctrls">${controls.map(e => controlRow(d.id, e)).join('')}</div></div>`
+      ? devSec(
+          d.id,
+          'controls',
+          t('Controls'),
+          `
+    <div class="ctrl-grid">${controls.map(e => controlRow(d.id, e)).join('')}</div>`,
+        )
       : ''
   }
 
   ${
     sensors.length
-      ? `<div class="card"><h3>State${help(
-          'What this device is reporting right now. "Show every entity" adds the controls, buttons and event entities too — the full list Home Assistant has, so you can check the two agree.',
-        )}</h3>
+      ? devSec(
+          d.id,
+          'state',
+          `${esc(t('State'))}${help(
+            t(
+              'What this device is reporting right now. "Show every entity" adds the controls, buttons and event entities too — the full list Home Assistant has, so you can check the two agree.',
+            ),
+          )}`,
+          `
     ${entityTable(d, sensors)}
-    <label class="showall"><input type="checkbox" data-change="show-all-entities" data-id="${esc(d.id)}" ${SHOW_ALL.has(d.id) ? 'checked' : ''}> <span class="mut">Show every entity (${esc(ents.length)})</span></label>
-    <details class="adv" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="rawstate" ${secOpen(d.id, 'rawstate', false) ? 'open' : ''}><summary>Raw parsed state JSON</summary><pre>${esc(JSON.stringify(d.state, null, 2))}</pre></details></div>`
+    <label class="showall"><input type="checkbox" data-change="show-all-entities" data-id="${esc(d.id)}" ${SHOW_ALL.has(d.id) ? 'checked' : ''}> <span class="mut">${esc(t('Show every entity ({n})', { n: ents.length }))}</span></label>
+    <details class="adv" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="rawstate" ${secOpen(d.id, 'rawstate', false) ? 'open' : ''}><summary>${esc(t('Raw parsed state JSON'))}</summary><pre>${esc(JSON.stringify(d.state, null, 2))}</pre></details>`,
+        )
       : ''
   }
 
   ${
     d.is_camera && d.capInfo
-      ? `<div class="card"><h3>Media Capabilities${help(
-          "Turns the upload off at the source: the device stops sending that media type at all, so there is nothing to prune and no bandwidth spent. Takes effect on the device's next STS poll.",
-        )}</h3>
+      ? devSec(
+          d.id,
+          'mediacaps',
+          `${esc(t('Media Capabilities'))}${help(
+            t(
+              "Turns the upload off at the source: the device stops sending that media type at all, so there is nothing to prune and no bandwidth spent. Takes effect on the device's next STS poll.",
+            ),
+          )}`,
+          `
     <div class="ctrls">${Object.entries(d.capInfo.capabilities)
       .map(([ct, on]) => capRow(d.id, ct, on))
-      .join('')}</div></div>`
+      .join('')}</div>`,
+        )
       : ''
   }
 
   ${
     d.timezoneInfo
-      ? `<div class="card"><h3>Timezone${help(
-          'The device has no clock of its own: it is given an offset once, over Bluetooth, and burns it into its video watermarks. Setting one here pushes it to a device that is already paired, so a box provisioned before this field existed can be corrected without re-provisioning. The device reports back to one decimal, so 5.75 reads as 5.8.',
-        )}</h3>
-    <p class="sub">Effective <b>UTC${d.timezoneInfo.effective >= 0 ? '+' : ''}${esc(d.timezoneInfo.effective)}</b>, from ${
+      ? devSec(
+          d.id,
+          'timezone',
+          `${esc(t('Timezone'))}${help(
+            t(
+              'The device has no clock of its own: it is given an offset once, over Bluetooth, and burns it into its video watermarks. Setting one here pushes it to a device that is already paired, so a box provisioned before this field existed can be corrected without re-provisioning. The device reports back to one decimal, so 5.75 reads as 5.8.',
+            ),
+          )}`,
+          `
+    <p class="sub">${esc(t('Effective'))} <b>UTC${d.timezoneInfo.effective >= 0 ? '+' : ''}${esc(d.timezoneInfo.effective)}</b>${esc(t(', from'))} ${
       {
-        override: 'this override',
-        device: 'what the device reported',
-        server: "this server's clock",
+        override: t('this override'),
+        device: t('what the device reported'),
+        server: t("this server's clock"),
       }[d.timezoneInfo.source] || d.timezoneInfo.source
     }${d.timezoneInfo.locale ? ` · ${esc(d.timezoneInfo.locale)}` : ''}${
-      d.timezoneInfo.reported != null ? ` · device said ${esc(d.timezoneInfo.reported)}` : ''
+      d.timezoneInfo.reported != null
+        ? ` · ${esc(t('device said'))} ${esc(d.timezoneInfo.reported)}`
+        : ''
     }</p>
-    <div class="ctrls"><label class="ctrl"><span>Offset from UTC</span>
-      <span class="cn"><input type="number" min="-12" max="14" step="0.25" placeholder="auto"
+    <div class="ctrls"><label class="ctrl"><span>${esc(t('Offset from UTC'))}</span>
+      <span class="cn"><input type="number" min="-12" max="14" step="0.25" placeholder="${esc(t('auto'))}"
         value="${d.timezoneInfo.override == null ? '' : esc(d.timezoneInfo.override)}"
         data-input="tz-offset" data-id="${esc(d.id)}">
-      <button class="mini" data-action="set-timezone" data-id="${esc(d.id)}">Set</button></span></label></div></div>`
+      <button class="mini" data-action="set-timezone" data-id="${esc(d.id)}">${esc(t('Set'))}</button></span></label></div>`,
+        )
       : ''
   }
 
   ${
     d.logInfo
-      ? `<div class="card"><h3>Debug log collection${help(
-          'Lets the device upload its own devRun.log here instead of to PetKit. Needs the cacert patcher, since the upload is HTTPS to our self-signed bucket. The device decides when to send one — a reboot is the usual trigger.',
-        )}</h3>
-    <p class="sub">The firmware's own view of what it was doing, in the <a data-action="goto-tab" data-tab="log">Log</a> tab.${
+      ? devSec(
+          d.id,
+          'debuglog',
+          `${esc(t('Debug log collection'))}${help(
+            t(
+              'Lets the device upload its own devRun.log here instead of to PetKit. Needs the cacert patcher, since the upload is HTTPS to our self-signed bucket. The device decides when to send one — a reboot is the usual trigger.',
+            ),
+          )}`,
+          `
+    <p class="sub">${t('The firmware’s own view of what it was doing, in the <a data-action="goto-tab" data-tab="log">Log</a> tab.')}${
       d.logInfo.reason
-        ? ` <b>Cannot collect right now:</b> ${esc(DEVLOG_REASONS[d.logInfo.reason] || d.logInfo.reason)}.`
+        ? ` <b>${esc(t('Cannot collect right now:'))}</b> ${esc(DEVLOG_REASONS[d.logInfo.reason] || d.logInfo.reason)}.`
         : ''
     }</p>
-    <div class="ctrls"><label class="ctrl"><span>Collect debug logs</span>
-      <span class="sw"><input type="checkbox" ${d.logInfo.log_upload_enabled ? 'checked' : ''} data-change="set-log-upload" data-id="${esc(d.id)}"><span class="sl"></span></span></label></div></div>`
+    <div class="ctrls"><label class="ctrl"><span>${esc(t('Collect debug logs'))}</span>
+      <span class="sw"><input type="checkbox" ${d.logInfo.log_upload_enabled ? 'checked' : ''} data-change="set-log-upload" data-id="${esc(d.id)}"><span class="sl"></span></span></label></div>`,
+        )
       : ''
   }
 
 
-  <div class="card"><h3>BLE accessories${help(
-    "The device never goes looking for accessories: it asks us for a list of Bluetooth addresses and scans for exactly those, and no firmware can report a new one back. Pairing normally happens in PetKit's app, so with the app gone it has to be entered here.",
-  )}</h3>
-    <p class="sub">A Pura Air spray or an EverSweet fountain has no network of its own — this device relays for it over Bluetooth.</p>
+  ${devSec(
+    d.id,
+    'ble',
+    `${esc(t('BLE accessories'))}${help(
+      t(
+        'The device never goes looking for accessories: it asks us for a list of Bluetooth addresses and scans for exactly those, and no firmware can report a new one back. Pairing normally happens in PetKit’s app, so with the app gone it has to be entered here.',
+      ),
+    )}`,
+    `
+    <p class="sub">${esc(t('A Pura Air spray or an EverSweet fountain has no network of its own — this device relays for it over Bluetooth.'))}</p>
     ${
       (d.ble || []).length
         ? `<table class="stbl"><tbody>${d.ble
             .map(
               b => `<tr><td><b>${esc(b.type.toUpperCase())}</b> <span class="mut">#${esc(b.id)}</span></td>
         <td><code>${esc(b.mac)}</code></td>
-        <td><a class="danger-link" data-action="ble-unpair" data-id="${esc(b.id)}" data-name="${esc(b.type.toUpperCase())}">unpair</a></td></tr>`,
+        <td><a class="danger-link" data-action="ble-unpair" data-id="${esc(b.id)}" data-name="${esc(b.type.toUpperCase())}">${esc(t('unpair'))}</a></td></tr>`,
             )
             .join('')}</tbody></table>`
-        : '<p class="mut" style="margin:0 0 10px">Nothing paired.</p>'
+        : `<p class="mut" style="margin:0 0 10px">${esc(t('Nothing paired.'))}</p>`
     }
     ${importFromCloudBlock(d.id)}
     <details class="adv" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="blepair" ${secOpen(d.id, 'blepair', false) ? 'open' : ''}>
-      <summary>Pair an accessory</summary>
-      <p class="sub">You need two things off the accessory: its <b>Bluetooth address</b> and its <b>pairing secret</b>. Both come from the accessory itself or from PetKit's app — there is no way to work them out here, and the accessory will refuse the connection without the right secret.</p>
+      <summary>${esc(t('Pair an accessory'))}</summary>
+      <p class="sub">${t('You need two things off the accessory: its <b>Bluetooth address</b> and its <b>pairing secret</b>. Both come from the accessory itself or from PetKit’s app — there is no way to work them out here, and the accessory will refuse the connection without the right secret.')}
+      </p>
       <div class="row">
-        <div class="col"><label class="mut">Accessory</label>
+        <div class="col"><label class="mut">${esc(t('Accessory'))}</label>
           <select class="ble-type"><option value="w5">EverSweet 3 Pro / Solo (W5)</option><option value="w4">EverSweet (W4)</option><option value="ctw2">EverSweet Solo 2 (CTW2)</option><option value="ctw3">EverSweet Max Cordless (CTW3)</option><option value="k3">Pura Air spray (K3)</option></select></div>
-        <div class="col"><label class="mut">Bluetooth address (MAC)</label><input class="ble-mac" placeholder="AA:BB:CC:DD:EE:FF"></div>
+        <div class="col"><label class="mut">${esc(t('Bluetooth address (MAC)'))}</label><input class="ble-mac" placeholder="AA:BB:CC:DD:EE:FF"></div>
       </div>
       <div class="row" style="margin-top:8px">
-        <div class="col"><label class="mut">Pairing secret${help(
-          'Eight bytes, written into the accessory once and kept there until a factory reset. PetKit’s cloud generates it the first time the app sets the fountain up, and the accessory then refuses any session that presents a different one — so a fountain that has already been through PetKit’s app needs THAT secret, not a new one. A factory-fresh accessory has none and accepts eight zero bytes, which is what a reset gets you back to.',
-        )}</label><input class="ble-secret" placeholder="from the accessory"></div>
-        <div class="col"><label class="mut">Name it (optional)</label><input class="ble-sn" placeholder="serial or a label"></div>
+        <div class="col"><label class="mut">${esc(t('Pairing secret'))}${help(
+          t(
+            'Eight bytes, written into the accessory once and kept there until a factory reset. PetKit’s cloud generates it the first time the app sets the fountain up, and the accessory then refuses any session that presents a different one — so a fountain that has already been through PetKit’s app needs THAT secret, not a new one. A factory-fresh accessory has none and accepts eight zero bytes, which is what a reset gets you back to.',
+          ),
+        )}</label><input class="ble-secret" placeholder="${esc(t('from the accessory'))}"></div>
+        <div class="col"><label class="mut">${esc(t('Name it (optional)'))}</label><input class="ble-sn" placeholder="${esc(t('serial or a label'))}"></div>
       </div>
-      <details class="adv" style="margin-top:10px"><summary>Advanced</summary>
+      <details class="adv" style="margin-top:10px"><summary>${esc(t('Advanced'))}</summary>
         <div class="row" style="margin-top:8px">
-          <div class="col"><label class="mut">Identifier${help(
-            "A number this app uses to refer to the accessory; it becomes its Home Assistant device id. The relay only ever reports back by Bluetooth address, so this one is ours to pick. Leave it blank unless you want to reuse the id PetKit's app gave it.",
-          )}</label><input class="ble-id" placeholder="chosen for you"></div>
-          <div class="col"><label class="mut">Poll interval (s)${help(
-            'How often the relay opens a Bluetooth session to read the accessory.',
+          <div class="col"><label class="mut">${esc(t('Identifier'))}${help(
+            t(
+              'A number this app uses to refer to the accessory; it becomes its Home Assistant device id. The relay only ever reports back by Bluetooth address, so this one is ours to pick. Leave it blank unless you want to reuse the id PetKit’s app gave it.',
+            ),
+          )}</label><input class="ble-id" placeholder="${esc(t('chosen for you'))}"></div>
+          <div class="col"><label class="mut">${esc(t('Poll interval (s)'))}${help(
+            t('How often the relay opens a Bluetooth session to read the accessory.'),
           )}</label><input class="ble-interval" value="240"></div>
-          <div class="col"><label class="mut">Scan type${help(
-            'The number the relay is told to scan for. 14 is the only value anybody has read off a real pairing, and that was a W5 — the other fountains reuse it because they are the same Bluetooth family, which is a guess. If one of them never reports, this is the field to try another number in. Leave blank to use the default, and please say which value worked.',
-          )}</label><input class="ble-scan-type" placeholder="default"></div>
+          <div class="col"><label class="mut">${esc(t('Scan type'))}${help(
+            t(
+              'The number the relay is told to scan for. 14 is the only value anybody has read off a real pairing, and that was a W5 — the other fountains reuse it because they are the same Bluetooth family, which is a guess. If one of them never reports, this is the field to try another number in. Leave blank to use the default, and please say which value worked.',
+            ),
+          )}</label><input class="ble-scan-type" placeholder="${esc(t('default'))}"></div>
         </div>
       </details>
-      <div style="margin-top:10px"><button class="act" data-action="ble-pair" data-id="${esc(d.id)}">Pair accessory</button></div>
-    </details>
-  </div>
+      <div style="margin-top:10px"><button class="act" data-action="ble-pair" data-id="${esc(d.id)}">${esc(t('Pair accessory'))}</button></div>
+    </details>`,
+  )}
 
   ${renderSection('schedules', d, schedules)}
 
   ${
     media.length
-      ? `<div class="card"><h3>Camera &amp; media${help(
-          'Live view comes from this app’s own go2rtc, which reads the device and republishes it as RTSP. It only pulls from the device while somebody is watching. Recordings arrive whether or not any of this is set up.',
-        )}</h3>
-    <p class="sub">Recorded clips and snapshots are in the <a data-action="goto-tab" data-tab="timeline">Timeline</a> and in Home Assistant's media browser.</p>
-    ${renderSection('live', d)}
+      ? devSec(
+          d.id,
+          'camera',
+          `${esc(t('Camera & media'))}${help(
+            t(
+              'Live view comes from this app’s own go2rtc, which reads the device and republishes it as RTSP. It only pulls from the device while somebody is watching. Recordings arrive whether or not any of this is set up.',
+            ),
+          )}`,
+          `
+    <p class="sub">${t('Recorded clips and snapshots are in the <a data-action="goto-tab" data-tab="timeline">Timeline</a> and in Home Assistant’s media browser.')}</p>
     ${
       // The stream addresses live HERE and not on the Patchers tab: that card is
       // about applying and undoing a change to the firmware, and once it is
       // applied the address is just another fact about the device.
       d.streams && d.streams.rtsp
-        ? `<div style="margin:6px 0 10px"><label class="mut">Live view — give this one to Home Assistant${help(
-            'Add it as a Generic Camera. Do NOT use the device’s own address below for that: Home Assistant opens a stream with PyAV, and the device’s FLV segfaults libav and restarts the whole of HA. go2rtc stands between the two.',
+        ? `<div style="margin:6px 0 10px"><label class="mut">${esc(t('Live view — give this one to Home Assistant'))}${help(
+            t(
+              'Add it as a Generic Camera. Do NOT use the device’s own address below for that: Home Assistant opens a stream with PyAV, and the device’s FLV segfaults libav and restarts the whole of HA. go2rtc stands between the two.',
+            ),
           )}</label>
-      <div style="display:flex;gap:6px;margin-top:4px;align-items:center"><code style="flex:1;overflow-x:auto">${esc(d.streams.rtsp)}</code><button class="mini" data-action="copy-url" data-url="${esc(d.streams.rtsp)}">Copy</button></div>
-      <details class="adv" style="margin-top:6px"><summary>Straight from the device (VLC, ffmpeg — not Home Assistant)</summary>
+      <div style="display:flex;gap:6px;margin-top:4px;align-items:center"><code style="flex:1;overflow-x:auto">${esc(d.streams.rtsp)}</code><button class="mini" data-action="copy-url" data-url="${esc(d.streams.rtsp)}">${esc(t('Copy'))}</button></div>
+      <details class="adv" style="margin-top:6px"><summary>${esc(t('Straight from the device (VLC, ffmpeg — not Home Assistant)'))}</summary>
         ${Object.entries(d.streams)
           .filter(([k]) => k !== 'rtsp')
           .map(
             ([k, url]) =>
-              `<div style="display:flex;gap:6px;margin-top:4px;align-items:center"><span class="mut" style="min-width:56px">${esc(k)}</span><code style="flex:1;overflow-x:auto">${esc(url)}</code><button class="mini" data-action="copy-url" data-url="${esc(url)}">Copy</button></div>`,
+              `<div style="display:flex;gap:6px;margin-top:4px;align-items:center"><span class="mut" style="min-width:56px">${esc(k)}</span><code style="flex:1;overflow-x:auto">${esc(url)}</code><button class="mini" data-action="copy-url" data-url="${esc(url)}">${esc(t('Copy'))}</button></div>`,
           )
           .join('')}</details></div>`
-        : `<p class="sub mut">No live stream. The device is only checked for one every few minutes, and it answers with a stream once <b>Local Camera Streaming</b> is applied on the <a data-action="goto-tab" data-tab="patchers">Patchers</a> tab${d.state && d.state.ip ? '' : ' — and it has not reported an IP yet either'}.</p>`
+        : `<p class="sub mut">${t('No live stream. The device is only checked for one every few minutes, and it answers with a stream once <b>Local Camera Streaming</b> is applied on the <a data-action="goto-tab" data-tab="patchers">Patchers</a> tab')}${d.state && d.state.ip ? '.' : t(' — and it has not reported an IP yet either.')}</p>`
     }
     <table class="stbl"><tbody>${
       // The camera/image entities themselves are deliberately NOT listed with a
@@ -816,16 +923,17 @@ function renderPanelBody(d) {
       // so every row read "—" and the table said nothing. What is worth showing
       // is where the media actually is.
       d.state && d.state.lastClipPath
-        ? `<tr><td>Last clip</td><td colspan="2"><code>${esc(d.state.lastClipPath)}</code></td></tr>`
+        ? `<tr><td>${esc(t('Last clip'))}</td><td colspan="2"><code>${esc(d.state.lastClipPath)}</code></td></tr>`
         : ''
-    }<tr><td>Entities</td><td colspan="2" class="mut">${media.map(e => `<code>${esc(e.key)}</code>`).join(' ')}</td></tr></tbody></table></div>`
+    }<tr><td>${esc(t('Entities'))}</td><td colspan="2" class="mut">${media.map(e => `<code>${esc(e.key)}</code>`).join(' ')}</td></tr></tbody></table>`,
+        )
       : ''
   }
 
   ${
     unrouted.length
-      ? `<div class="card" style="border-color:var(--warn)"><h3>Not shown above</h3>
-    <p class="sub">These entities are published to Home Assistant but this panel has no card for them, which means <code>ENTITY_SECTION</code> in <code>devices.js</code> is missing an entry. Please report it.</p>
+      ? `<div class="card" data-sec="notshown" style="border-color:var(--warn)"><h3>${esc(t('Not shown above'))}</h3>
+    <p class="sub">${esc(t('These entities are published to Home Assistant but this panel has no card for them, which means <code>ENTITY_SECTION</code> in <code>devices.js</code> is missing an entry. Please report it.'))}</p>
     <table class="stbl"><tbody>${unrouted
       .map(
         e => `<tr><td>${esc(e.name)}</td><td>${esc(e.component)}</td><td>${esc(e.key)}</td></tr>`,
@@ -836,56 +944,56 @@ function renderPanelBody(d) {
 
   ${
     d.is_feeder
-      ? `<div class="card"><details class="adv" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="deferred" ${secOpen(d.id, 'deferred', false) ? 'open' : ''}><summary>Schedule a Feed</summary>
-    <div id="deferred-${esc(d.id)}"><p class="sub">Loading...</p></div>
+      ? `<details class="card" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="deferred" ${secOpen(d.id, 'deferred', false) ? 'open' : ''}><summary>${esc(t('Schedule a Feed'))}</summary>
+    <div id="deferred-${esc(d.id)}"><p class="sub">${esc(t('Loading…'))}</p></div>
     <div style="margin-top:10px" class="row" id="deferred-form-${esc(d.id)}">
       <input type="date" data-field="date" style="flex:1">
       <input type="time" data-field="time" style="flex:1">
       <input type="number" data-field="a1" min="0" max="20" value="1" style="width:60px" placeholder="H1">
       <input type="number" data-field="a2" min="0" max="20" value="0" style="width:60px" placeholder="H2">
-      <button class="act" data-action="add-deferred" data-id="${esc(d.id)}">Add</button>
+      <button class="act" data-action="add-deferred" data-id="${esc(d.id)}">${esc(t('Add'))}</button>
     </div>
-    <p class="sub" style="margin-top:4px">Date, time, portions hopper 1, portions hopper 2.</p>
-  </details></div>`
+    <p class="sub" style="margin-top:4px">${esc(t('Date, time, portions hopper 1, portions hopper 2.'))}</p>
+  </details>`
       : ''
   }
 
   ${
     d.is_camera && d.is_feeder
-      ? `<div class="card"><details class="adv" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="sounds" ${secOpen(d.id, 'sounds', false) ? 'open' : ''}><summary>Custom Sounds</summary>
-    <div id="sounds-${esc(d.id)}"><p class="sub">Loading...</p></div>
+      ? `<details class="card" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="sounds" ${secOpen(d.id, 'sounds', false) ? 'open' : ''}><summary>${esc(t('Custom Sounds'))}</summary>
+    <div id="sounds-${esc(d.id)}"><p class="sub">${esc(t('Loading…'))}</p></div>
     <div style="margin-top:10px">
-      <label class="act" style="cursor:pointer">Upload sound
+      <label class="act" style="cursor:pointer">${esc(t('Upload sound'))}
         <input type="file" accept="audio/*" style="display:none" data-action="upload-sound" data-id="${esc(d.id)}">
       </label>
     </div>
-  </details></div>`
+  </details>`
       : ''
   }
 
-  <div class="card"><details class="adv" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="diag" ${secOpen(d.id, 'diag', false) ? 'open' : ''}><summary>Diagnostics &amp; raw payloads</summary>
+  <details class="card" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="diag" ${secOpen(d.id, 'diag', false) ? 'open' : ''}><summary>${esc(t('Diagnostics & raw payloads'))}</summary>
     <div class="row" style="margin-top:8px">
-      <div class="col"><b>Last HTTP state_report</b><pre>${esc(JSON.stringify(d.diag.last_state_report || { note: 'none yet' }, null, 2))}</pre></div>
-      <div class="col"><b>Last MQTT property.post</b><pre>${esc(JSON.stringify(d.diag.last_property || { note: 'none yet' }, null, 2))}</pre></div>
+      <div class="col"><b>${esc(t('Last HTTP state_report'))}</b><pre>${esc(JSON.stringify(d.diag.last_state_report || { note: t('none yet') }, null, 2))}</pre></div>
+      <div class="col"><b>${esc(t('Last MQTT property.post'))}</b><pre>${esc(JSON.stringify(d.diag.last_property || { note: t('none yet') }, null, 2))}</pre></div>
     </div>
-    <b>MQTT connection</b><pre>${esc(JSON.stringify(d.diag.last_connect || { note: 'no MQTT connect seen — device is on HTTP heartbeat' }, null, 2))}</pre>
-  </details></div>
+    <b>${esc(t('MQTT connection'))}</b><pre>${esc(JSON.stringify(d.diag.last_connect || { note: t('no MQTT connect seen — device is on HTTP heartbeat') }, null, 2))}</pre>
+  </details>
 
-  <div class="card"><details class="adv" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="danger" ${secOpen(d.id, 'danger', false) ? 'open' : ''}><summary>Remove device</summary>
-    <p class="sub">Permanently delete this device from the registry and remove all its Home Assistant entities. Events and media are kept.</p>
-    <button class="act danger" data-action="delete-device" data-id="${esc(d.id)}" data-name="${esc((d.type || '').toUpperCase() + ' ' + (d.serial_number || d.id))}">Delete device</button>
-  </details></div>
+  <details class="card" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="danger" ${secOpen(d.id, 'danger', false) ? 'open' : ''}><summary>${esc(t('Remove device'))}</summary>
+    <p class="sub">${esc(t('Permanently delete this device from the registry and remove all its Home Assistant entities. Events and media are kept.'))}</p>
+    <button class="act danger" data-action="delete-device" data-id="${esc(d.id)}" data-name="${esc((d.type || '').toUpperCase() + ' ' + (d.serial_number || d.id))}">${esc(t('Delete device'))}</button>
+  </details>
 
-  <div class="card"><details class="adv" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="raw" ${secOpen(d.id, 'raw', false) ? 'open' : ''}><summary>Advanced: send raw command</summary>
-    <p class="sub">Publishes VERBATIM — nothing is added. The firmware dispatches on <code>method</code>, so an envelope without one does nothing at all. Sent over MQTT if the device has a session, else queued for its heartbeat.</p>
+  <details class="card" data-toggle="dev-sec" data-id="${esc(d.id)}" data-sec="raw" ${secOpen(d.id, 'raw', false) ? 'open' : ''}><summary>${esc(t('Advanced: send raw command'))}</summary>
+    <p class="sub">${esc(t('Publishes VERBATIM — nothing is added. The firmware dispatches on <code>method</code>, so an envelope without one does nothing at all. Sent over MQTT if the device has a session, else queued for its heartbeat.'))}</p>
     <textarea class="cmd-raw" rows="3" spellcheck="false"></textarea>
-    <div style="margin-top:8px"><button class="act" data-action="send-raw" data-id="${esc(d.id)}">Send raw</button></div>
-    <p class="sub" style="margin-top:10px">Examples — click one to load it:</p>
+    <div style="margin-top:8px"><button class="act" data-action="send-raw" data-id="${esc(d.id)}">${esc(t('Send raw'))}</button></div>
+    <p class="sub" style="margin-top:10px">${esc(t('Examples — click one to load it:'))}</p>
     <div>${RAW_EXAMPLES.map(
       x =>
-        `<button class="act mini-ex" data-action="load-raw-example" data-body="${esc(JSON.stringify(x.body))}">${esc(x.label)}</button>`,
+        `<button class="act mini-ex" data-action="load-raw-example" data-body="${esc(JSON.stringify(x.body))}">${esc(t(x.label))}</button>`,
     ).join('')}</div>
-  </details></div>`;
+  </details>`;
 }
 
 //: Worked examples for the raw-command box. They were a `placeholder` before,
@@ -1012,6 +1120,7 @@ async function refreshDevice(id) {
 export {
   DEV_DETAIL,
   devPanel,
+  secOpen,
   ENTITY_SECTION,
   AI_ENTITY_KEYS,
   loadDevices,

@@ -203,6 +203,31 @@ async def test_the_timeline_container_is_left_with_nothing_but_our_own_nodes():
     assert "node !== controls && node !== list" in js
 
 
+def test_every_nav_tab_is_in_the_section_hide_list():
+    """The tab bar, the tab sections and nav.js's hide-list must agree.
+
+    A tab button whose name is missing from the hide-list in nav.js's click
+    handler renders as a permanently hidden section: the loader runs and
+    paints into the section, but the section never loses its `hidden` class —
+    the tab looks like a black, empty page. That is exactly how the Stats tab
+    shipped broken once (2026-12-20): the button, the section and the loader
+    case were all added; the hide-list array was not.
+    """
+    root = Path(__file__).resolve().parents[1] / "petkit_local" / "web"
+    html = (root / "templates" / "index.html").read_text()
+    nav = (root / "static" / "js" / "nav.js").read_text()
+    buttons = set(re.findall(r'data-tab="([^"]+)"', html))
+    sections = set(re.findall(r'<section id="tab-([^"]+)"', html))
+    assert buttons == sections, "every nav button needs a tab section"
+    # The parameter name is not pinned: nav.js renamed its forEach param to
+    # `tab` so the i18n `t` import cannot be shadowed — the guard is about
+    # the LIST covering every tab, not about the identifier.
+    m = re.search(r"\[([^\[\]]+)\]\s*\.forEach\(\w+ =>", nav)
+    assert m, "nav.js section hide-list not found"
+    listed = set(re.findall(r"'([^']+)'", m.group(1)))
+    assert buttons <= listed, f"tabs missing from nav.js hide-list: {buttons - listed}"
+
+
 async def test_a_filter_chip_with_no_events_is_not_shown():
     """Eight chips did not fit the card. A device family that produced nothing
     contributes a permanent zero, and the selected chip has to stay visible or

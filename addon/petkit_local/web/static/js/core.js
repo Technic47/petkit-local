@@ -1,3 +1,5 @@
+import { t, tPlural } from './i18n.js';
+
 const BASE = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
 // Never rejects, and never resolves to something a caller could mistake for
 // data: a dead backend, an Ingress error page and a 500 all come back as the
@@ -38,14 +40,29 @@ const ESC_MAP = {
 };
 const esc = s => (s == null ? '' : String(s)).replace(/[&<>"'\/]/g, c => ESC_MAP[c]);
 const fmtTs = t => (t ? new Date(t * 1000).toLocaleTimeString() : '—');
-function relTime(t) {
-  if (!t) return 'never';
-  const s = Math.max(0, Math.floor(Date.now() / 1000 - t));
-  if (s < 2) return 'just now';
-  if (s < 60) return s + 's ago';
-  if (s < 3600) return Math.floor(s / 60) + 'm ago';
-  if (s < 86400) return Math.floor(s / 3600) + 'h ago';
-  return Math.floor(s / 86400) + 'd ago';
+function relTime(ts) {
+  if (!ts) return t('never');
+  const s = Math.max(0, Math.floor(Date.now() / 1000 - ts));
+  if (s < 2) return t('just now');
+  if (s < 60)
+    return tPlural(s, {
+      en: ['{n}s ago', '{n}s ago'],
+      ru: ['{n} сек назад', '{n} сек назад', '{n} сек назад'],
+    });
+  if (s < 3600)
+    return tPlural(Math.floor(s / 60), {
+      en: ['{n}m ago', '{n}m ago'],
+      ru: ['{n} мин назад', '{n} мин назад', '{n} мин назад'],
+    });
+  if (s < 86400)
+    return tPlural(Math.floor(s / 3600), {
+      en: ['{n}h ago', '{n}h ago'],
+      ru: ['{n} ч назад', '{n} ч назад', '{n} ч назад'],
+    });
+  return tPlural(Math.floor(s / 86400), {
+    en: ['{n}d ago', '{n}d ago'],
+    ru: ['{n} дн назад', '{n} дн назад', '{n} дн назад'],
+  });
 }
 function fmtBytes(n) {
   if (n == null) return '—';
@@ -62,8 +79,8 @@ function copyText(text) {
   if (!text) return;
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(text).then(
-      () => toast('Copied'),
-      () => toast('Could not copy — select it by hand'),
+      () => toast(t('Copied')),
+      () => toast(t('Could not copy — select it by hand')),
     );
     return;
   }

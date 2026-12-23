@@ -48,6 +48,8 @@ LIVE_SETTINGS = {
     "proxy_mqtt_bridge": bool,
     "proxy_only": str,
     "capture": bool,
+    "client_mode": bool,
+    "stats_retention": str,
 }
 
 #: Defaults for `LIVE_SETTINGS`, used when the shared config has no value yet.
@@ -65,6 +67,8 @@ LIVE_SETTING_DEFAULTS = {
     "proxy_mqtt_bridge": True,
     "proxy_only": "",
     "capture": False,
+    "client_mode": False,
+    "stats_retention": "",
 }
 
 
@@ -121,7 +125,13 @@ def _valid_dns(value: str) -> bool:
 
 #: Extra validation for settings whose value is not just a type. `api_settings`
 #: coerces to bool or str; anything with a narrower domain is checked here.
-LIVE_SETTING_VALIDATORS = {"proxy_upstream": _valid_upstream, "proxy_dns": _valid_dns}
+def _valid_stats_retention(v: str) -> bool:
+    """`stats_retention` is days-as-a-string: "" (off) or 1..3650."""
+    return v == "" or (v.isdigit() and 1 <= int(v) <= 3650)
+
+
+LIVE_SETTING_VALIDATORS = {"proxy_upstream": _valid_upstream, "proxy_dns": _valid_dns,
+                           "stats_retention": _valid_stats_retention}
 
 
 async def api_settings(request: web.Request) -> web.Response:

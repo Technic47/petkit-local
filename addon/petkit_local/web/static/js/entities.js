@@ -1,7 +1,7 @@
 import { esc } from './core.js';
-import { onInput } from './delegate.js';
 import { fmtEntityValue } from './format.js';
 import { help } from './help.js';
+import { t } from './i18n.js';
 
 //: Device ids whose State card is showing every entity rather than just the
 //: sensors. Not persisted: it is a "let me check something" mode, and coming
@@ -17,7 +17,7 @@ function entityTable(d, sensors) {
   const rows = all ? d.entities || [] : sensors;
   return `<table class="stbl"><tbody>${rows
     .map(
-      e => `<tr><td>${esc(e.name)}</td>
+      e => `<tr><td>${esc(t(e.name))}</td>
       <td>${fmtEntityValue(e)}</td>
       <td class="mut">${all ? `${esc(e.component)}<br>` : ''}<code>${esc(e.value_path || e.key)}</code></td></tr>`,
     )
@@ -44,27 +44,6 @@ const ENTITY_HELP = {
     'Watches for vomiting. A detection result carries a `vomit_info` list, which stays empty while this is off.',
 };
 
-//: Values typed into a number control but not yet sent, keyed "<id>:<key>".
-//:
-//: The panel repaints every few seconds from the device's own state, replacing
-//: the whole body. `paintPanelBody` refuses to do that while something inside
-//: has focus, which covers typing, but not the moment you look away: the input
-//: is then rebuilt from the device's value and whatever you typed is gone. Held
-//: here instead, so a repaint re-renders the edit rather than discarding it.
-//:
-//: Cleared once the value is accepted, or when it matches the device again.
-const PENDING_EDITS = new Map();
-const editKey = (id, key) => id + ':' + key;
-
-onInput('entity-number', el => {
-  const k = editKey(el.dataset.id, el.dataset.key);
-  if (el.value === '' || el.value === String(el.dataset.deviceValue)) PENDING_EDITS.delete(k);
-  else PENDING_EDITS.set(k, el.value);
-  // Mark it visibly unsaved: a number that survives a repaint but has not been
-  // sent would otherwise be indistinguishable from the device's own state.
-  el.classList.toggle('dirty', PENDING_EDITS.has(k));
-});
-
 // Seconds since midnight -> HH:MM:SS, or '' for anything that is not a time of
 // day. Empty rather than 00:00:00 on purpose: none of these settings is seeded,
 // so before the device reports one there is no hour to show, and a zero would
@@ -76,47 +55,46 @@ function secondsToClock(v) {
   return `${p(n / 3600)}:${p((n / 60) % 60)}:${p(n % 60)}`;
 }
 
+//: Controls are BUTTONS now, not switches and not inline inputs: a switch
+//: toggles in place and turns green (on) or neutral (off); a number, time or
+//: select opens a small picker — the choices, or a field to type into. The
+//: picker is built in commands.js and lives on <body>, outside the panel body,
+//: so a WS repaint cannot eat a half-typed value (which is what the old
+//: PENDING_EDITS map worked around for inline inputs).
 function controlRow(id, e, kind) {
   const k = kind ? ` data-kind="${esc(kind)}"` : '';
-  const nm = esc(e.name) + (ENTITY_HELP[e.key] ? help(ENTITY_HELP[e.key]) : '');
+  const nm = esc(t(e.name));
+  const h = ENTITY_HELP[e.key] ? help(t(ENTITY_HELP[e.key])) : '';
+  const cell = btn => `<span class="ctrl-cell">${btn}${h}</span>`;
   if (e.component === 'switch') {
     const on = e.value === 1 || e.value === true || e.value === '1';
-    return `<label class="ctrl"><span>${nm}</span>
-      <span class="sw"><input type="checkbox" ${on ? 'checked' : ''} data-change="set-entity-switch" data-id="${esc(id)}" data-key="${esc(e.key)}"${k}><span class="sl"></span></span></label>`;
+    return cell(
+      `<button class="ctrl-btn${on ? ' on' : ''}" data-action="ctrl-toggle" data-id="${esc(id)}" data-key="${esc(e.key)}" data-on="${on ? 1 : 0}"${k}>${nm}</button>`,
+    );
   }
   if (e.component === 'number') {
-    // The Set button finds its input by walking the DOM rather than by an id
-    // built from the entity key — one less device-supplied string in markup.
-    // The range is SHOWN, not just enforced by the input: a bare spinner gives
-    // no clue what the maximum is, and typing past it silently does nothing.
+    // The range is SHOWN, not just enforced by the picker: a bare spinner
+    // gives no clue what the maximum is. It rides along on the button; the
+    // picker reads it back.
     const range =
       e.min != null && e.max != null
-        ? ` <span class="mut">(${esc(e.min)}–${esc(e.max)}${e.unit ? ' ' + esc(e.unit) : ''})</span>`
+        ? ` (${esc(e.min)}–${esc(e.max)}${e.unit ? ' ' + esc(t(e.unit)) : ''})`
         : e.unit
-          ? ` <span class="mut">(${esc(e.unit)})</span>`
+          ? ` (${esc(t(e.unit))})`
           : '';
-    const pending = PENDING_EDITS.get(editKey(id, e.key));
-    const shown = pending !== undefined ? pending : (e.value ?? '');
-    return `<label class="ctrl"><span>${nm}${range}</span>
-      <span class="cn"><input type="number" class="${pending !== undefined ? 'dirty' : ''}" value="${esc(shown)}" min="${esc(e.min)}" max="${esc(e.max)}" step="${esc(e.step)}"
-        data-input="entity-number" data-id="${esc(id)}" data-key="${esc(e.key)}" data-device-value="${esc(e.value ?? '')}">
-      <button class="mini" data-action="set-entity-number" data-id="${esc(id)}" data-key="${esc(e.key)}"${k}>Set</button></span></label>`;
+    return cell(
+      `<button class="ctrl-btn" data-action="ctrl-pick" data-component="number" data-id="${esc(id)}" data-key="${esc(e.key)}" data-value="${esc(e.value ?? '')}" data-min="${esc(e.min ?? '')}" data-max="${esc(e.max ?? '')}" data-step="${esc(e.step ?? '')}"${k}>${nm}: ${esc(e.value ?? '—')}${range ? `<span class="mut">${range}</span>` : ''}</button>`,
+    );
   }
   if (e.component === 'time') {
-    // The device stores seconds since midnight; the control shows a clock. Same
+    // The device stores seconds since midnight; the button shows a clock. Same
     // conversion Home Assistant gets from ha/discovery.py::_time_value_template,
     // and the payload sent back is the same HH:MM:SS string an HA time entity
     // publishes — so both paths land on ha/commands.py::_coerce_time.
-    const pending = PENDING_EDITS.get(editKey(id, e.key));
-    const device = secondsToClock(e.value);
-    const shown = pending !== undefined ? pending : device;
-    // `step` in SECONDS, and a minute by default: every value these fields have
-    // ever carried is minute-aligned (13:00, 12:00, 08:15), so a seconds
-    // spinner offered a precision the schedule does not have.
-    return `<label class="ctrl"><span>${nm}</span>
-      <span class="cn"><input type="time" step="${esc(e.step || 60)}" class="${pending !== undefined ? 'dirty' : ''}" value="${esc(shown)}"
-        data-input="entity-number" data-id="${esc(id)}" data-key="${esc(e.key)}" data-device-value="${esc(device)}">
-      <button class="mini" data-action="set-entity-time" data-id="${esc(id)}" data-key="${esc(e.key)}"${k}>Set</button></span></label>`;
+    const clock = secondsToClock(e.value);
+    return cell(
+      `<button class="ctrl-btn" data-action="ctrl-pick" data-component="time" data-id="${esc(id)}" data-key="${esc(e.key)}" data-value="${esc(clock)}"${k}>${nm}: ${esc(clock || '—')}</button>`,
+    );
   }
   // select — device value maps to an option via option_values, or by bare
   // index when an entity declares none (ha/discovery.py::_select_value_template
@@ -126,11 +104,10 @@ function controlRow(id, e, kind) {
       ? e.option_values
       : (e.options || []).map((_, idx) => idx);
   const sel = values.findIndex(v => String(v) === String(e.value));
-  const opts = (e.options || [])
-    .map((o, idx) => `<option ${idx === sel ? 'selected' : ''}>${esc(o)}</option>`)
-    .join('');
-  return `<label class="ctrl"><span>${nm}</span>
-    <span class="cn"><select data-change="set-entity-select" data-id="${esc(id)}" data-key="${esc(e.key)}"${k}>${opts}</select></span></label>`;
+  const cur = sel >= 0 ? (e.options || [])[sel] : null;
+  return cell(
+    `<button class="ctrl-btn" data-action="ctrl-pick" data-component="select" data-id="${esc(id)}" data-key="${esc(e.key)}" data-value="${esc(e.value ?? '')}" data-options="${esc(JSON.stringify(e.options || []))}"${k}>${nm}: ${esc(cur == null ? '—' : t(cur))}</button>`,
+  );
 }
 
-export { SHOW_ALL, entityTable, controlRow, PENDING_EDITS, editKey };
+export { SHOW_ALL, entityTable, controlRow };
