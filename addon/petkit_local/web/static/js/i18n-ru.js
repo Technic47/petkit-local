@@ -779,4 +779,27 @@ export const RU = {
   '{n} of {m} mugshots': '{n} из {m} фото',
   '{n} of {m} mugshots · full': '{n} из {m} фото · заполнено',
   '{n} of {offered} photos': '{n} из {offered} фото',
+
+  // --- Capture tab ---
+  '(last {n} of {total})': '(показаны {n} из {total})',
+  '<b>⚠ Every capture is sensitive.</b> These files are a verbatim recording of everything your device said and was told — nothing in them is filtered, because a capture is only useful if it is exact. Expect your <b>Wi-Fi SSID</b>, LAN addresses, the device serial and its signing secret in any of them, and in the <b>proxy</b> ones the full exchanges with PetKit <b>including your account credentials</b>. Read one before you send it anywhere.':
+    '<b>⚠ Каждый захват конфиденциален.</b> Эти файлы — дословная запись всего, что устройство сказало и чему его сказали: ничего не отфильтровано, потому что захват полезен только будучи точным. Ожидайте увидеть в любом из них <b>Wi-Fi SSID</b>, LAN-адреса, серийный номер устройства и его подписной секрет, а в прокси-захватах — полный обмен с PetKit <b>включая учётные данные вашего аккаунта</b>. Прочитайте один, прежде чем отправлять куда-либо.',
+  'Capture files': 'Файлы захвата',
+  'Capture is off': 'Захват выключен',
+  'Capture is on': 'Захват включён',
+  "Capture records raw device traffic to <code>.jsonl</code> files (one JSON object per line) for protocol analysis — every HTTP request/response and every MQTT frame. Use it to reverse-engineer new payloads or debug a device that won't connect.":
+    'Захват записывает сырой трафик устройства в <code>.jsonl</code>-файлы (по одному JSON-объекту в строке) для анализа протокола — каждый HTTP-запрос/ответ и каждый MQTT-фрейм. Используйте его, чтобы разбирать новые полезную нагрузки или отлаживать устройство, которое не подключается.',
+  'Delete {name} ({size})?\n\nThis cannot be undone.':
+    'Удалить {name} ({size})?\n\nЭто нельзя отменить.',
+  File: 'Файл',
+  Lines: 'Строки',
+  'No files yet at <code>{dir}</code> — traffic will appear once a device talks to this app.':
+    'Файлов пока нет в <code>{dir}</code> — трафик появится, когда устройство обратится к приложению.',
+  'Nothing prunes these — a capture is deliberate, so it is kept in full until you delete it. Total on disk: <b>{size}</b> in <code>{dir}</code>.':
+    'Они не удаляются автоматически — захват делается намеренно, поэтому хранится полностью, пока вы его не удалите. Всего на диске: <b>{size}</b> в <code>{dir}</code>.',
+  Size: 'Размер',
+  'Turn <b>Traffic capture</b> on in <a data-action="goto-tab" data-tab="setup">Setup → Settings</a> to start recording to <code>{dir}</code>. It applies immediately — there is no configuration option and no restart.':
+    'Включите <b>Захват трафика</b> в <a data-action="goto-tab" data-tab="setup">Сервис → Настройки</a>, чтобы начать запись в <code>{dir}</code>. Применяется сразу — никаких настроек и перезапусков.',
+  delete: 'удалить',
+  download: 'скачать',
 };
