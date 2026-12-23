@@ -84,6 +84,12 @@ export function applyI18n(root) {
   scope.querySelectorAll('[data-i18n]').forEach(el => {
     el.textContent = t(el.dataset.i18n);
   });
+  // data-i18n-html for strings whose value carries markup (<code>, <b>):
+  // textContent would show the tags literally. Dictionary values are trusted
+  // (written in this repo, not user input), same contract as t() params.
+  scope.querySelectorAll('[data-i18n-html]').forEach(el => {
+    el.innerHTML = t(el.dataset.i18nHtml);
+  });
 }
 
 applyI18n();

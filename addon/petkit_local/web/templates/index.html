@@ -25,7 +25,7 @@
 </header>
 <main>
   <section id="tab-devices" role="tabpanel">
-    <div id="devPanels"><div class="empty mut">Loading…</div></div>
+    <div id="devPanels"><div class="empty mut" data-i18n="Loading…">Loading…</div></div>
   </section>
   <section id="tab-timeline" role="tabpanel" class="hidden"><div id="timelineView">…</div></section>
   <section id="tab-stats" role="tabpanel" class="hidden"><div id="statsView">…</div></section>
@@ -33,42 +33,42 @@
   <section id="tab-log" role="tabpanel" class="hidden">
     <div class="card">
       <div class="row head">
-        <h3>Live traffic</h3>
-        <label class="mut"><input type="checkbox" id="hideHb" checked> hide heartbeats</label>
-        <label class="mut"><input type="checkbox" id="autoscroll" checked> autoscroll</label>
+        <h3 data-i18n="Live traffic">Live traffic</h3>
+        <label class="mut"><input type="checkbox" id="hideHb" checked> <span data-i18n="hide heartbeats">hide heartbeats</span></label>
+        <label class="mut"><input type="checkbox" id="autoscroll" checked> <span data-i18n="autoscroll">autoscroll</span></label>
         <span class="grow"></span>
         <span id="logCount" class="mut"></span>
-        <button class="act" data-action="download-log">download</button>
-        <button class="act danger" data-action="clear-log">clear</button>
+        <button class="act" data-action="download-log" data-i18n="download">download</button>
+        <button class="act danger" data-action="clear-log" data-i18n="clear">clear</button>
       </div>
       <div id="logView" class="log pane"></div>
     </div>
     <div class="card devlog">
       <div class="row head">
-        <h3>Device logs</h3>
+        <h3 data-i18n="Device logs">Device logs</h3>
         <select id="devLogPick" data-change="devlog-pick"></select>
         <input id="devLogGrep" placeholder="grep…" data-input="devlog-grep" autocomplete="off" spellcheck="false">
         <span class="grow"></span>
         <span id="devLogCount" class="mut"></span>
-        <a id="devLogDl" class="act" style="display:none">download</a>
+        <a id="devLogDl" class="act" style="display:none" data-i18n="download">download</a>
       </div>
-      <p class="sub">The device's own <code>devRun.log</code>, uploaded here instead of to PetKit. Off until you turn on <b>Collect debug logs</b> on a device, and the device decides when to send one.</p>
+      <p class="sub" data-i18n-html="The device's own <code>devRun.log</code>, uploaded here instead of to PetKit. Off until you turn on <b>Collect debug logs</b> on a device, and the device decides when to send one.">The device's own <code>devRun.log</code>, uploaded here instead of to PetKit. Off until you turn on <b>Collect debug logs</b> on a device, and the device decides when to send one.</p>
       <div id="devLogView" class="log pane"></div>
     </div>
   </section>
   <section id="tab-provision" role="tabpanel" class="hidden">
     <div id="provWarn" class="card notice" style="display:none"></div>
     <div id="provForm" class="card">
-      <h3>Provision a device over Bluetooth</h3>
-      <p class="sub">Put the PetKit device in pairing mode (hold the WiFi/reset button until it advertises), then fill in your WiFi and provision. The device will join your WiFi and call this app.</p>
+      <h3 data-i18n="Provision a device over Bluetooth">Provision a device over Bluetooth</h3>
+      <p class="sub" data-i18n="Put the PetKit device in pairing mode (hold the WiFi/reset button until it advertises), then fill in your WiFi and provision. The device will join your WiFi and call this app.">Put the PetKit device in pairing mode (hold the WiFi/reset button until it advertises), then fill in your WiFi and provision. The device will join your WiFi and call this app.</p>
       <div class="row">
-        <div class="col"><label class="mut">WiFi SSID<button class="help" type="button" data-action="help" data-help="The network the DEVICE will join — not necessarily the one this browser is on. It is sent to the device over Bluetooth and never leaves your network.">?</button></label><input id="p-ssid" autocomplete="off"></div>
-        <div class="col"><label class="mut">WiFi password<button class="help" type="button" data-action="help" data-help="Required: an open network cannot be provisioned this way. The password goes straight from this page to the device over Bluetooth — it is not sent to this app or to PetKit.">?</button></label><input id="p-pass" type="password" autocomplete="off"></div>
+        <div class="col"><label class="mut"><span data-i18n="WiFi SSID">WiFi SSID</span><button class="help" type="button" data-action="help" data-help="The network the DEVICE will join — not necessarily the one this browser is on. It is sent to the device over Bluetooth and never leaves your network.">?</button></label><input id="p-ssid" autocomplete="off"></div>
+        <div class="col"><label class="mut"><span data-i18n="WiFi password">WiFi password</span><button class="help" type="button" data-action="help" data-help="Required: an open network cannot be provisioned this way. The password goes straight from this page to the device over Bluetooth — it is not sent to this app or to PetKit.">?</button></label><input id="p-pass" type="password" autocomplete="off"></div>
       </div>
-      <label class="mut field-label">apiServers URL<button class="help" type="button" data-action="help" data-help="The address the device will call instead of PetKit's cloud. It is burned in at provisioning, so use an IP or a name the device itself can resolve — most PetKit hardware cannot resolve .local mDNS names.">?</button></label><input id="p-server">
-      <label class="mut field-label">Timezone<button class="help" type="button" data-action="help" data-help="The device has no clock settings of its own. It takes a fixed UTC offset from this payload and never adjusts for daylight saving, so one provisioned without it stamps UTC onto its video. Changing it means provisioning again. The entry marked 'detected' is your browser's current offset.">?</button></label>
+      <label class="mut field-label"><span data-i18n="apiServers URL">apiServers URL</span><button class="help" type="button" data-action="help" data-help="The address the device will call instead of PetKit's cloud. It is burned in at provisioning, so use an IP or a name the device itself can resolve — most PetKit hardware cannot resolve .local mDNS names.">?</button></label><input id="p-server">
+      <label class="mut field-label"><span data-i18n="Timezone">Timezone</span><button class="help" type="button" data-action="help" data-help="The device has no clock settings of its own. It takes a fixed UTC offset from this payload and never adjusts for daylight saving, so one provisioned without it stamps UTC onto its video. Changing it means provisioning again. The entry marked 'detected' is your browser's current offset.">?</button></label>
       <select id="p-tz"></select>
-      <div class="form-actions"><button id="p-btn" class="act" data-action="provision">Provision via Bluetooth</button>
+      <div class="form-actions"><button id="p-btn" class="act" data-action="provision" data-i18n="Provision via Bluetooth">Provision via Bluetooth</button>
         <span id="p-status" class="mut"></span></div>
       <pre id="p-log" style="display:none"></pre>
     </div>

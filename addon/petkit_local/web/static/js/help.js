@@ -1,4 +1,5 @@
 import { esc } from './core.js';
+import { t } from './i18n.js';
 import { onAction } from './delegate.js';
 
 // ---------------- Inline help ----------------
@@ -43,7 +44,7 @@ onAction('help', (el, ev) => {
   const pop = document.createElement('div');
   pop.id = 'helpPop';
   pop.setAttribute('role', 'tooltip');
-  pop.textContent = el.dataset.help || '';
+  pop.textContent = t(el.dataset.help || '');
   document.body.appendChild(pop);
 
   // Placed after appending so the width is known. Clamped to the viewport so a

@@ -953,4 +953,113 @@ export const RU = {
   'last {n} requests': 'последние {n} запросов',
   'no logs yet': 'логов пока нет',
   '{n} of {total} lines': '{n} из {total} строк',
+
+  // --- Provision tab + static markup (index.html) ---
+  ' (code {n})': ' (код {n})',
+  '(still waiting — check the Log tab for its first HTTP call)':
+    '(всё ещё ждём — проверь во вкладке «Журнал» его первый HTTP-вызов)',
+  'Bluetooth blocked — the page must be HTTPS.':
+    'Bluetooth заблокирован — страница должна быть по HTTPS.',
+  'Live traffic': 'Живой трафик',
+  "No device selected — make sure it's in pairing mode.":
+    'Устройство не выбрано — убедись, что оно в режиме сопряжения.',
+  'Or use the hosted provisioning page at <a href="{url}" target="_blank"><code>{url}</code></a>, which runs entirely in your browser and talks to the device over Bluetooth — it never sees your Wi-Fi password.':
+    'Или используй размещённую страницу подключения: <a href="{url}" target="_blank"><code>{url}</code></a> — она целиком работает в твоём браузере и говорит с устройством по Bluetooth; пароль Wi-Fi она никогда не видит.',
+  'Permission denied — allow Bluetooth for the browser in your OS settings.':
+    'Разрешение отклонено — разреши Bluetooth для браузера в настройках системы.',
+  'Provision a device over Bluetooth': 'Подключить устройство по Bluetooth',
+  'Provision via Bluetooth': 'Подключить по Bluetooth',
+  'Put the PetKit device in pairing mode (hold the WiFi/reset button until it advertises), then fill in your WiFi and provision. The device will join your WiFi and call this app.':
+    'Переведи устройство PetKit в режим сопряжения (держи кнопку WiFi/reset, пока оно не начнёт вещать), затем впиши свой WiFi и подключи. Устройство войдёт в твой WiFi и начнёт обращаться к этому приложению.',
+  'Required: an open network cannot be provisioned this way. The password goes straight from this page to the device over Bluetooth — it is not sent to this app or to PetKit.':
+    'Обязательно: открытую (без пароля) сеть так подключить нельзя. Пароль идёт прямо с этой страницы устройству по Bluetooth — ни этому приложению, ни PetKit он не отправляется.',
+  "The address the device will call instead of PetKit's cloud. It is burned in at provisioning, so use an IP or a name the device itself can resolve — most PetKit hardware cannot resolve .local mDNS names.":
+    'Адрес, к которому устройство будет обращаться вместо облака PetKit. Он записывается при подключении, поэтому используй IP или имя, которое устройство само может разрешить — большинство устройств PetKit не резолвят .local mDNS-имена.',
+  "The device has no clock settings of its own. It takes a fixed UTC offset from this payload and never adjusts for daylight saving, so one provisioned without it stamps UTC onto its video. Changing it means provisioning again. The entry marked 'detected' is your browser's current offset.":
+    'У устройства нет собственных настроек часов. Оно берёт фиксированное смещение UTC из этого поля и никогда не переводит часы на летнее время, поэтому устройство, подключённое без него, ставит на видео UTC. Изменение требует повторного подключения. Отмеченная «определён» — текущее смещение твоего браузера.',
+  "The device's own <code>devRun.log</code>, uploaded here instead of to PetKit. Off until you turn on <b>Collect debug logs</b> on a device, and the device decides when to send one.":
+    'Собственный <code>devRun.log</code> устройства, загружаемый сюда вместо PetKit. Выключено, пока на устройстве не включишь <b>Collect debug logs</b>, и решает устройство, когда прислать очередной.',
+  'The network the DEVICE will join — not necessarily the one this browser is on. It is sent to the device over Bluetooth and never leaves your network.':
+    'Сеть, которую будет использовать УСТРОЙСТВО — не обязательно та, в которой сейчас браузер. Она передаётся устройству по Bluetooth и не покидает твою сеть.',
+  'The payload was written and acknowledged at the Bluetooth level, but the device said nothing back. It may still join — watching — but if it does not, this log is what to report.':
+    'Данные записаны и подтверждены на уровне Bluetooth, но устройство ничего не ответило. Возможно, оно всё же подключится — наблюдаем — но если нет, этот лог — то, что нужно приложить к сообщению.',
+  'This browser has no Web Bluetooth. Use Chrome or Edge, on desktop or Android.':
+    'В этом браузере нет Web Bluetooth. Используй Chrome или Edge — на десктопе или Android.',
+  "This device answered to neither PetKit's provisioning service (0xAAA0) nor PetKit ESP32 provisioning (0xFFFF), so there is nothing here that can configure it. Older models such as the Feeder Mini have no Bluetooth setup at all — those are pointed here with a DNS redirect instead. Services seen: {seen}":
+    'Это устройство не ответило ни сервису подключения PetKit (0xAAA0), ни подключению PetKit ESP32 (0xFFFF) — здесь нет ничего, чем его можно настроить. У старых моделей, например Feeder Mini, Bluetooth-настройки нет вовсе — их направляют сюда через DNS-редирект. Увиденные сервисы: {seen}',
+  'Web Bluetooth needs a secure page, and this one is plain HTTP. See the note above.':
+    'Web Bluetooth требует защищённую страницу, а эта — обычный HTTP. См. примечание выше.',
+  'WiFi SSID and password are required.': 'Нужны SSID и пароль Wi-Fi.',
+  'WiFi password': 'Пароль WiFi',
+  'asking the device who it is (key 110)…': 'спрашиваем, кто это за устройство (key 110)…',
+  autoscroll: 'автопрокрутка',
+  clear: 'очистить',
+  'connected to the server': 'подключился к серверу',
+  'connecting to MQTT': 'подключается к MQTT',
+  'connecting to the network': 'подключается к сети',
+  'connecting…': 'подключение…',
+  'could not connect to the Wi-Fi': 'не удалось подключиться к Wi-Fi',
+  'could not connect to the server': 'не удалось подключиться к серверу',
+  'credentials accepted — waiting for the device to join the network…':
+    'учётные данные приняты — ждём, пока устройство подключится к сети…',
+  device: 'устройство',
+  'device connected': 'устройство подключено',
+  'device connected! see the Devices tab.': 'устройство подключено! см. вкладку «Устройства».',
+  'device joined — sending completion (key 101)…':
+    'устройство подключилось — отправляем завершение (key 101)…',
+  'done. watching for the device to connect…': 'готово. следим за подключением устройства…',
+  error: 'ошибка',
+  'hide heartbeats': 'скрывать heartbeat',
+  'is a Bluetooth-only accessory — there is no WiFi on it to configure. Pair it instead from the Devices tab, on the panel of the litter box or feeder that will relay for it.':
+    '— аксессуар только с Bluetooth, настраивать на нём нечего. Сопряги его со вкладкой «Устройства» — с панели того лотка или кормушки, которые будут ретранслировать.',
+  'looking for the network': 'ищет сеть',
+  'no identity reply yet — retrying key 110 once…':
+    'ответа об идентичности пока нет — повторяю key 110 один раз…',
+  'on Wi-Fi, connecting to the server': 'в сети Wi-Fi, подключается к серверу',
+  online: 'в сети',
+  protocol: 'протокол',
+  'provisioned — device will restart and join WiFi.':
+    'подключено — устройство перезапустится и подключится к WiFi.',
+  'requesting device…': 'запрашиваем устройство…',
+  selected: 'выбрано',
+  'sending Wi-Fi credentials and server address (key 151)…':
+    'отправляем учётные данные Wi-Fi и адрес сервера (key 151)…',
+  'sending…': 'отправка…',
+  'sent, but the device never answered.': 'отправлено, но устройство так и не ответило.',
+  starting: 'запускается',
+  'state {n}': 'состояние {n}',
+  'that Wi-Fi network was not found': 'сеть Wi-Fi не найдена',
+  'the Wi-Fi password is wrong': 'неверный пароль Wi-Fi',
+  'the device did not accept the credentials (no state:1).':
+    'устройство не приняло учётные данные (нет state:1).',
+  'the device did not report joining within 25s (last status: {status}). It may still get there on its own — watch the device list.':
+    'устройство не сообщило о подключении за 25 с (последний статус: {status}). Возможно, оно подключится само — следи за списком устройств.',
+  'the device disconnected before accepting the credentials.':
+    'устройство отключилось, не приняв учётные данные.',
+  'the device disconnected before identifying itself.':
+    'устройство отключилось, не представившись.',
+  'the device disconnected before joining (last status: {status}).':
+    'устройство отключилось до подключения (последний статус: {status}).',
+  'the device gave up': 'устройство отказалось',
+  'the device never answered — make sure it is still in pairing mode.':
+    'устройство так и не ответило — убедись, что оно в режиме сопряжения.',
+  'the device refused the credentials': 'устройство отклонило учётные данные',
+  'this model has no WiFi.': 'у этой модели нет WiFi.',
+  'timed out waiting for the device identity.': 'таймаут ожидания идентичности устройства.',
+  'timed out waiting for the device to accept the credentials.':
+    'таймаут ожидания подтверждения учётных данных.',
+  'timed out waiting for the device to join (last status: {status}).':
+    'таймаут ожидания подключения (последний статус: {status}).',
+  'unknown device.': 'неизвестное устройство.',
+  'warning: the device reported a wrong Wi-Fi password. Seen on ESP32 to recover and join with unchanged credentials, so this is not treated as fatal — still waiting.':
+    'предупреждение: устройство сообщило о неверном пароле Wi-Fi. На ESP32 замечено, что оно восстанавливается и подключается с теми же данными, поэтому это не считается фатальным — всё ещё ждём.',
+  '— detected': '— определён',
+  '⚠ ESP32 devices such as T4 and D4 require the API server on port <b>80</b>. Provisioning them will fail with this URL.':
+    '⚠ Устройствам на ESP32, таким как T4 и D4, нужен API-сервер на порту <b>80</b>. С этим URL их подключение не сработает.',
+  "⚠ The apiServers URL uses a <code>.local</code> mDNS host — most embedded PetKit devices can't resolve mDNS. Use your HA host's <b>IP</b> instead (e.g. <code>http://&lt;ha-host-ip&gt;/6/</code>).":
+    '⚠ В URL apiServers используется mDNS-хост <code>.local</code> — большинство встроенных устройств PetKit не резолвят mDNS. Используй <b>IP</b> своего хоста HA (например, <code>http://&lt;ha-host-ip&gt;/6/</code>).',
+  "⚠ Web Bluetooth is only in <b>Chrome/Edge</b> (desktop or Android). Firefox, Safari and iOS can't provision.":
+    '⚠ Web Bluetooth есть только в <b>Chrome/Edge</b> (десктоп или Android). Firefox, Safari и iOS не умеют подключать устройства.',
+  '⚠ Web Bluetooth only works on a <b>secure page</b>, and this one is plain HTTP. Serve Home Assistant over HTTPS with your own certificate — provisioning then works from this tab, Ingress included. You will need <b>Chrome or Edge</b> as well; a plain-HTTP page cannot tell whether you have one, because the browser hides Web Bluetooth entirely until the page is secure.':
+    '⚠ Web Bluetooth работает только на <b>защищённой странице</b>, а эта — обычный HTTP. Запусти Home Assistant по HTTPS со своим сертификатом — тогда подключение сработает прямо с этой вкладки, включая Ingress. Также понадобится <b>Chrome или Edge</b>; страница на обычном HTTP не может проверить это, потому что браузер полностью скрывает Web Bluetooth, пока страница не защищена.',
 };
