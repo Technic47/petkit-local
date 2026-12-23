@@ -360,4 +360,42 @@ onAction('gal-step', el => {
   renderGallery();
 });
 
+// Swipe between photos on touch screens. The listeners live on the modal
+// SHELL, not the photo, because renderGallery replaces the photo on every
+// step. A deliberate horizontal swipe only — at least 40px and clearly
+// wider than tall — so taps and any vertical scroll never step.
+{
+  const modal = document.getElementById('mediaModal');
+  if (modal && typeof modal.addEventListener === 'function') {
+    let x0 = 0,
+      y0 = 0;
+    modal.addEventListener(
+      'touchstart',
+      ev => {
+        const touch = ev.touches[0];
+        if (touch) {
+          x0 = touch.clientX;
+          y0 = touch.clientY;
+        }
+      },
+      { passive: true },
+    );
+    modal.addEventListener(
+      'touchend',
+      ev => {
+        if (!_GAL || _GAL.list.length < 2) return;
+        const touch = ev.changedTouches[0];
+        if (!touch) return;
+        const dx = touch.clientX - x0,
+          dy = touch.clientY - y0;
+        if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) {
+          _GAL.idx = (_GAL.idx + (dx < 0 ? 1 : -1) + _GAL.list.length) % _GAL.list.length;
+          renderGallery();
+        }
+      },
+      { passive: true },
+    );
+  }
+}
+
 export { mediaThumbs, observeLazyVideos, closeModal, _has };
