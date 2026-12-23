@@ -17,7 +17,7 @@ function entityTable(d, sensors) {
   const rows = all ? d.entities || [] : sensors;
   return `<table class="stbl"><tbody>${rows
     .map(
-      e => `<tr><td>${esc(e.name)}</td>
+      e => `<tr><td>${esc(t(e.name))}</td>
       <td>${fmtEntityValue(e)}</td>
       <td class="mut">${all ? `${esc(e.component)}<br>` : ''}<code>${esc(e.value_path || e.key)}</code></td></tr>`,
     )
