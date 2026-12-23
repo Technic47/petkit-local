@@ -507,7 +507,8 @@ function sessionCard(s) {
     title = factsHtml || `<span class="mut">${esc(t('toilet visit'))}</span>`;
   } else {
     title =
-      `<span class="mut">${esc(s.label || tag)}</span>` + (factsHtml ? ' · ' + factsHtml : '');
+      `<span class="mut">${esc(s.label ? t(s.label) : tag)}</span>` +
+      (factsHtml ? ' · ' + factsHtml : '');
   }
   // Who the device's NPU recognised. Absent when it recognised nobody, which
   // is normal for a passing glance — most "appeared" episodes have no match.
@@ -522,8 +523,8 @@ function sessionCard(s) {
   return `<div class="card tl-card">
     ${TL_MULTIDEV ? `<span class="tl-dev">${esc(s.device_name || '')}</span>` : ''}
     ${tlRow(s.display_ts ?? s.ts, head, s.media, true, s.id)}
-    ${primary.map(e => tlRow(e.ts, esc(e.label || e.event_type || ''), e.media, false, e.id)).join('')}
-    ${detail.length ? `<details class="tl-more"><summary>${esc(tPlural(detail.length, { en: ['show {n} more step', 'show {n} more steps'], ru: ['показать ещё {n} шаг', 'показать ещё {n} шага', 'показать ещё {n} шагов'] }))}</summary>${detail.map(e => tlRow(e.ts, esc(e.label || e.event_type || ''), e.media, false, e.id)).join('')}</details>` : ''}
+    ${primary.map(e => tlRow(e.ts, e.label ? esc(t(e.label)) : esc(e.event_type || ''), e.media, false, e.id)).join('')}
+    ${detail.length ? `<details class="tl-more"><summary>${esc(tPlural(detail.length, { en: ['show {n} more step', 'show {n} more steps'], ru: ['показать ещё {n} шаг', 'показать ещё {n} шага', 'показать ещё {n} шагов'] }))}</summary>${detail.map(e => tlRow(e.ts, e.label ? esc(t(e.label)) : esc(e.event_type || ''), e.media, false, e.id)).join('')}</details>` : ''}
   </div>`;
 }
 
