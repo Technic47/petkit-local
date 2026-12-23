@@ -80,3 +80,21 @@ def test_server_label_tables_are_ru_covered():
         keys.add(m.group(1) or m.group(2) or m.group(3))
     missing = sorted(v for v in values if v not in keys)
     assert not missing, f"server labels without a ru translation: {missing}"
+
+
+def test_patcher_names_are_ru_covered():
+    """Patcher names render through t() like every other server label; a new
+    patcher without a ru entry would show its English name in a RU UI. The
+    long descriptions degrade to English by the fallback contract instead —
+    they change with the patchers, so pinning them here would only fight
+    upstream edits."""
+    from petkit_local.web.api.patchers import ALL_PATCHERS
+
+    src = (JS_DIR / "i18n-ru.js").read_text(encoding="utf-8")
+    keys = set()
+    for m in re.finditer(
+        r"^\s*(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\"|([A-Za-z_$][\w$]*))\s*:", src, re.M
+    ):
+        keys.add(m.group(1) or m.group(2) or m.group(3))
+    missing = sorted(p["name"] for p in ALL_PATCHERS.values() if p["name"] not in keys)
+    assert not missing, f"patcher names without a ru translation: {missing}"

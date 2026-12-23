@@ -35,15 +35,15 @@ async function loadPatchers() {
       // Real newlines in the description are rendered by `white-space:pre-line`;
       // only the literal two-character sequence "\n" becomes a <br>. Splitting
       // first and escaping each piece keeps that without ever un-escaping.
-      const desc = String(pt.description ?? '')
+      const desc = String(t(String(pt.description ?? '')))
         .split('\\n')
         .map(esc)
         .join('<br>');
       html += `<div class="card" style="margin:8px 0;background:var(--card2)">
         <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-          <b>${esc(pt.name)}</b>
+          <b>${esc(t(pt.name))}</b>
           ${pt.applied ? '<span class="badge ok">' + esc(t('applied')) + '</span>' : '<span class="badge">' + esc(t('not applied')) + '</span>'}
-          ${pt.unavailable ? `<span class="badge warn">${esc(pt.unavailable)}</span>` : pt.greyed ? '<span class="badge ok">' + esc(t('MQTT connected')) + '</span>' : ''}
+          ${pt.unavailable ? `<span class="badge warn">${esc(t(pt.unavailable))}</span>` : pt.greyed ? '<span class="badge ok">' + esc(t('MQTT connected')) + '</span>' : ''}
           <span class="grow"></span>
           <span class="badge" title="${esc(t('Checked on the device before anything is written. The exact requirement is measured at apply time and is usually smaller.'))}">${esc(t('needs ~{size} free on /system', { size: esc(fmtBytes(pt.needs_bytes)) }))}</span>
         </div>
@@ -71,7 +71,7 @@ async function applyPatch(id, patcher, name) {
     !confirm(
       t(
         'Apply "{name}" to this device?\n\nThis modifies the device firmware. Make sure you understand what it does. Proceed?',
-        { name },
+        { name: t(name) },
       ),
     )
   )
@@ -81,7 +81,7 @@ async function applyPatch(id, patcher, name) {
     lg.style.display = 'block';
     lg.textContent = t('Starting...') + '\n';
   }
-  toast(t('Applying {name}...', { name }));
+  toast(t('Applying {name}...', { name: t(name) }));
   const r = await api('devices/' + id + '/patcher', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -99,7 +99,10 @@ async function applyPatch(id, patcher, name) {
   }
 }
 async function removePatch(id, patcher, name) {
-  if (!confirm(t('Remove "{name}" from this device?\n\nThe device will reboot.', { name }))) return;
+  if (
+    !confirm(t('Remove "{name}" from this device?\n\nThe device will reboot.', { name: t(name) }))
+  )
+    return;
   const lg = document.getElementById('plog_' + id + '_' + patcher);
   if (lg) {
     lg.style.display = 'block';
