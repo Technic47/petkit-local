@@ -1822,3 +1822,35 @@ async def test_an_impossible_offset_is_refused():
         assert "timezone" not in reg.get(1).config
     finally:
         await c.close()
+
+def test_onaction_handlers_reference_defined_functions():
+    """Every single-call onAction/onChange handler must name a function the
+    module defines or imports.
+
+    The i18n rewrite of pets.js once dropped deletePet/deleteFace/bindPetRef
+    while keeping their registrations — the whole gate chain passed, because
+    an undefined function only throws when the button is actually clicked.
+    """
+    js_dir = Path(__file__).resolve().parents[1] / "petkit_local" / "web" / "static" / "js"
+    handler_re = re.compile(
+        r"on(?:Action|Change)\('[^']+',\s*(?:async\s+)?[A-Za-z_$][\w$]*\s*=>\s*"
+        r"([A-Za-z_$][\w$]*)\s*\("
+    )
+    browser_globals = {"alert", "confirm", "prompt"}
+    problems = []
+    for path in sorted(js_dir.glob("*.js")):
+        text = path.read_text(encoding="utf-8")
+        known = set(re.findall(r"(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(", text))
+        known |= set(re.findall(r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=", text))
+        for group in re.findall(r"(?:const|let|var)\s*\{([^}]+)\}", text):
+            known |= {p.strip() for p in group.split(",") if p.strip()}
+        for m in re.finditer(r"import\s*\{([^}]+)\}\s*from", text):
+            for part in m.group(1).split(","):
+                name = part.strip().split(" as ")[-1].strip()
+                if name:
+                    known.add(name)
+        known |= browser_globals
+        for m in handler_re.finditer(text):
+            if m.group(1) not in known:
+                problems.append(f"{path.name}: {m.group(1)}")
+    assert not problems, "onAction/onChange handlers call undefined functions: " + ", ".join(problems)

@@ -337,6 +337,55 @@ onAction('pets-cloud-import', async el => {
   loadPets();
 });
 
+async function deletePet(id) {
+  if (!confirm(t('Delete this pet, and every mugshot it has?'))) return;
+  await api('pets/' + encodeURIComponent(id), { method: 'DELETE' });
+  loadPets();
+}
+
+async function deleteFace(petId, faceId) {
+  // Confirmed like delete-pet: this unlinks a file, and the device keeps
+  // matching against it until its next poll, so it is not trivially undone.
+  if (!confirm(t('Remove this mugshot?'))) return;
+  await api('pets/' + encodeURIComponent(petId) + '/faces/' + encodeURIComponent(faceId), {
+    method: 'DELETE',
+  });
+  loadPets();
+}
+
+async function bindPetRef(ref, petId) {
+  // Additive: read the pet's current aliases first, or binding a second
+  // identity would silently drop the first.
+  const cur = (await api('pets/' + encodeURIComponent(petId))).pet || {};
+  let ids = [];
+  try {
+    ids = JSON.parse(cur.device_pet_ids_json || '[]');
+  } catch (e) {
+    /* an unreadable alias list is replaced, not extended */
+  }
+  if (!ids.includes(Number(ref))) ids.push(Number(ref));
+  const r = await api('pets/' + encodeURIComponent(petId), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ device_pet_ids: ids }),
+  });
+  toast(
+    r.pet
+      ? t('Bound') +
+          ' — ' +
+          tPlural(r.bound_events, {
+            en: ['{n} past event attributed', '{n} past events attributed'],
+            ru: [
+              'привязано {n} прошлое событие',
+              'привязано {n} прошлых события',
+              'привязано {n} прошлых событий',
+            ],
+          })
+      : t('Error') + ': ' + (r.error || t('failed')),
+  );
+  loadPets();
+}
+
 async function addPet() {
   const name = document.getElementById('newPetName').value.trim();
   if (!name) return toast(t('Name required'));
